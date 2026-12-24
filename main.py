@@ -3,7 +3,7 @@ import argparse
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Gerador de YouTube Shorts técnicos a partir de papers do arXiv (v4).'
+        description='Gerador de YouTube Shorts técnicos a partir de papers de IA/ML (v5.0).'
     )
     parser.add_argument(
         '--step',
@@ -12,9 +12,30 @@ def main():
         help='Etapa a executar (padrão: all).',
     )
     parser.add_argument(
+        '--track',
+        choices=['auto', 'daily_hot', 'recent_5y', 'classic_impact'],
+        default='auto',
+        help='Trilha de curadoria IA/ML (padrão: auto — rotaciona as 3 trilhas sem repetir papers).',
+    )
+    parser.add_argument(
+        '--arxiv',
+        default=None,
+        help='ID ou URL específico do arXiv (ex.: 2402.08954 ou https://arxiv.org/abs/2402.08954).',
+    )
+    parser.add_argument(
+        '--pdf',
+        default=None,
+        help='Caminho de um PDF local para resumir.',
+    )
+    parser.add_argument(
         '--query',
-        default='cat:cs.LG OR cat:cs.AI',
-        help='Consulta no arXiv (padrão: "cat:cs.LG OR cat:cs.AI").',
+        default=None,
+        help='Consulta manual no arXiv (modo legado; sobrescreve --track).',
+    )
+    parser.add_argument(
+        '--history',
+        action='store_true',
+        help='Exibe o histórico de papers registrados no SQLite e sai.',
     )
     parser.add_argument(
         '--voice',
@@ -64,10 +85,35 @@ def main():
     )
     args = parser.parse_args()
 
+    if args.history:
+        from src.history_db import HistoryDB
+        rows = HistoryDB().list_papers(limit=30)
+        if not rows:
+            print('Nenhum paper registrado no histórico ainda (data/papers_history.db).')
+        else:
+            for r in rows:
+                print(
+                    f"[{r['id']:03d}] {r['status']:10s} | {r['track'] or '-':14s} | "
+                    f"{r['canonical_arxiv_id'] or 'local':12s} | {r['published_year'] or '-'} | {r['title']}"
+                )
+        return
+
     if args.step in ('all', 'fetch'):
-        from src.fetch_paper import fetch_latest_paper
-        print('=== 1/4 Baixando artigo, páginas e figuras do arXiv ===')
-        fetch_latest_paper(query=args.query)
+        from src.fetch_paper import (
+            fetch_curated_paper,
+            fetch_latest_paper,
+            fetch_local_pdf,
+            fetch_paper_by_arxiv_id,
+        )
+        print('=== 1/4 Selecionando e baixando artigo ===')
+        if args.pdf:
+            fetch_local_pdf(args.pdf)
+        elif args.arxiv:
+            fetch_paper_by_arxiv_id(args.arxiv)
+        elif args.query:
+            fetch_latest_paper(query=args.query)
+        else:
+            fetch_curated_paper(track=args.track)
 
     if args.step in ('all', 'script'):
         from src.generate_script import generate_script

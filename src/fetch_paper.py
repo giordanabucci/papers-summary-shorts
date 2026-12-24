@@ -168,36 +168,18 @@ def _extract_vector_figures(page, page_num, start_idx, max_remaining, existing_c
     return _extract_caption_figures(page, page_num, start_idx, max_remaining)
 
 
-def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
-    os.makedirs('workspace', exist_ok=True)
-    os.makedirs('output', exist_ok=True)
-
-    client = arxiv.Client(page_size=5, delay_seconds=5.0, num_retries=3)
-    search = arxiv.Search(
-        query=query,
-        max_results=max_results,
-        sort_by=arxiv.SortCriterion.SubmittedDate
-    )
-    paper = next(client.results(search))
-
-    pdf_url = paper.pdf_url or f'https://arxiv.org/pdf/{paper.get_short_id()}.pdf'
-    pdf_path = os.path.join('workspace', 'paper.pdf')
-    resp = requests.get(pdf_url, timeout=60)
-    resp.raise_for_status()
-    with open(pdf_path, 'wb') as f:
-        f.write(resp.content)
-
-    # Só limpa assets antigos depois que o novo PDF foi baixado com sucesso
+def _extract_pdf_assets(pdf_path, meta_info):
+    """Extrai páginas PNG, figuras 220 DPI, paper_meta.txt e assets_manifest.json de um PDF."""
     for folder in ('workspace/images', 'workspace/pages'):
         if os.path.exists(folder):
             shutil.rmtree(folder)
         os.makedirs(folder, exist_ok=True)
+    os.makedirs('output', exist_ok=True)
 
     doc = pymupdf.open(pdf_path)
     full_text = ''
     pages = []
     figures = []
-    seen_xrefs = set()
 
     max_text_pages = min(16, len(doc))
     max_render_pages = min(10, len(doc))
@@ -206,15 +188,12 @@ def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
         page = doc[page_num]
         full_text += f'\n--- PAGE {page_num} ---\n' + page.get_text('text') + '\n'
 
-        # Renderiza páginas do PDF para camada de fundo deslizante
         if page_num < max_render_pages:
             pix = page.get_pixmap(dpi=150)
             page_path = f'workspace/pages/page_{page_num:02d}.png'
             pix.save(page_path)
             pages.append(page_path)
 
-        # Extrai figuras completas recortadas diretamente da página renderizada (220 DPI),
-        # evitando máscaras/smasks quebradas, ícones minúsculos e colorbars soltas.
         if len(figures) < 8:
             cap_figs = _extract_caption_figures(
                 page,
@@ -226,19 +205,16 @@ def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
 
     doc.close()
 
-    primary_cat = getattr(paper, 'primary_category', None) or 'cs.AI'
-    published = getattr(paper, 'published', None)
-    published_year = published.year if published else datetime.now().year
-    arxiv_id = paper.get_short_id()
-    authors = [getattr(a, 'name', str(a)) for a in (getattr(paper, 'authors', None) or [])[:5]]
-
     manifest = {
-        'arxiv_id': arxiv_id,
-        'title': paper.title.strip().replace('\n', ' '),
-        'published_year': published_year,
-        'authors': authors,
-        'url': paper.entry_id,
-        'primary_category': primary_cat,
+        'arxiv_id': meta_info.get('arxiv_id', 'local_pdf'),
+        'title': meta_info.get('title', 'Research Paper').strip().replace('\n', ' '),
+        'published_year': meta_info.get('published_year') or datetime.now().year,
+        'authors': meta_info.get('authors') or [],
+        'url': meta_info.get('url', ''),
+        'primary_category': meta_info.get('primary_category', 'cs.AI'),
+        'track': meta_info.get('track', 'manual'),
+        'citations': meta_info.get('citations', 0),
+        'impact_score': meta_info.get('impact_score', 0.0),
         'pages': pages,
         'figures': figures,
     }
@@ -249,14 +225,140 @@ def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
     with open('workspace/paper_meta.txt', 'w', encoding='utf-8') as f:
         f.write(
             f"TITLE: {manifest['title']}\n"
-            f"CATEGORY: {primary_cat}\n"
-            f"URL: {paper.entry_id}\n\n"
+            f"CATEGORY: {manifest['primary_category']}\n"
+            f"URL: {manifest['url']}\n\n"
             f"{full_text}"
         )
 
-    print(f"Artigo baixado: {manifest['title']}")
+    print(f"Artigo carregado: {manifest['title']}")
     print(f"Páginas renderizadas: {len(pages)} | Figuras extraídas: {len(figures)}")
     return manifest
+
+
+def _download_arxiv_paper_object(paper, extra_meta=None):
+    os.makedirs('workspace', exist_ok=True)
+    pdf_url = paper.pdf_url or f'https://arxiv.org/pdf/{paper.get_short_id()}.pdf'
+    pdf_path = os.path.join('workspace', 'paper.pdf')
+    resp = requests.get(pdf_url, timeout=60)
+    resp.raise_for_status()
+    with open(pdf_path, 'wb') as f:
+        f.write(resp.content)
+
+    published = getattr(paper, 'published', None)
+    meta = {
+        'arxiv_id': paper.get_short_id(),
+        'title': paper.title.strip().replace('\n', ' '),
+        'published_year': published.year if published else datetime.now().year,
+        'authors': [getattr(a, 'name', str(a)) for a in (getattr(paper, 'authors', None) or [])[:5]],
+        'url': paper.entry_id,
+        'primary_category': getattr(paper, 'primary_category', None) or 'cs.AI',
+    }
+    if extra_meta:
+        meta.update({k: v for k, v in extra_meta.items() if v is not None})
+    return _extract_pdf_assets(pdf_path, meta)
+
+
+def fetch_paper_by_arxiv_id(arxiv_id_or_url, track='manual_arxiv', extra_meta=None, db=None):
+    """Baixa um paper específico do arXiv pelo ID ou URL e registra no HistoryDB."""
+    from src.history_db import HistoryDB, canonicalize_arxiv_id
+
+    canon_id = canonicalize_arxiv_id(arxiv_id_or_url)
+    if not canon_id:
+        raise ValueError(f'ID ou URL do arXiv inválido: {arxiv_id_or_url}')
+
+    client = arxiv.Client(page_size=5, delay_seconds=4.0, num_retries=3)
+    search = arxiv.Search(id_list=[canon_id])
+    paper = next(client.results(search))
+
+    meta = {'track': track}
+    if extra_meta:
+        meta.update(extra_meta)
+    manifest = _download_arxiv_paper_object(paper, extra_meta=meta)
+
+    history = db or HistoryDB()
+    history.record_paper(
+        title=manifest['title'],
+        arxiv_id=manifest['arxiv_id'],
+        published_year=manifest['published_year'],
+        track=track,
+        impact_score=manifest.get('impact_score', 0.0),
+        citations=manifest.get('citations', 0),
+        status='generating',
+        url=manifest['url'],
+    )
+    return manifest
+
+
+def fetch_local_pdf(pdf_path, title=None, published_year=None, db=None):
+    """Processa um arquivo PDF local para gerar o Short."""
+    from src.history_db import HistoryDB
+
+    if not os.path.exists(pdf_path):
+        raise FileNotFoundError(f'PDF local não encontrado: {pdf_path}')
+
+    os.makedirs('workspace', exist_ok=True)
+    dst_pdf = os.path.join('workspace', 'paper.pdf')
+    if os.path.abspath(pdf_path) != os.path.abspath(dst_pdf):
+        shutil.copy2(pdf_path, dst_pdf)
+
+    doc = pymupdf.open(dst_pdf)
+    pdf_meta = doc.metadata or {}
+    inferred_title = title or (pdf_meta.get('title') or '').strip() or os.path.splitext(os.path.basename(pdf_path))[0]
+    doc.close()
+
+    meta = {
+        'arxiv_id': 'local_' + re.sub(r'[^a-z0-9]+', '_', inferred_title.lower()).strip('_')[:24],
+        'title': inferred_title,
+        'published_year': published_year or datetime.now().year,
+        'authors': [],
+        'url': '',
+        'primary_category': 'cs.AI',
+        'track': 'manual_pdf',
+    }
+    manifest = _extract_pdf_assets(dst_pdf, meta)
+
+    history = db or HistoryDB()
+    history.record_paper(
+        title=manifest['title'],
+        arxiv_id=None,
+        published_year=manifest['published_year'],
+        track='manual_pdf',
+        status='generating',
+    )
+    return manifest
+
+
+def fetch_curated_paper(track='auto', db=None):
+    """Usa o curador multi-trilha (IA/ML) com deduplicação SQLite e baixa o paper escolhido."""
+    from src.curator import select_next_paper
+    from src.history_db import HistoryDB
+
+    history = db or HistoryDB()
+    cand = select_next_paper(track=track, db=history)
+    return fetch_paper_by_arxiv_id(
+        cand['arxiv_id'],
+        track=cand['track'],
+        extra_meta={
+            'citations': cand.get('citations', 0),
+            'impact_score': cand.get('impact_score', 0.0),
+        },
+        db=history,
+    )
+
+
+def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
+    """Compatibilidade legada: baixa o paper mais recente pela query do arXiv."""
+    os.makedirs('workspace', exist_ok=True)
+    os.makedirs('output', exist_ok=True)
+
+    client = arxiv.Client(page_size=5, delay_seconds=5.0, num_retries=3)
+    search = arxiv.Search(
+        query=query,
+        max_results=max_results,
+        sort_by=arxiv.SortCriterion.SubmittedDate
+    )
+    paper = next(client.results(search))
+    return _download_arxiv_paper_object(paper, extra_meta={'track': 'legacy_query'})
 
 
 if __name__ == '__main__':
