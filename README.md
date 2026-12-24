@@ -102,6 +102,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 - [v2.0.0 — Local Kokoro-82M TTS, Multimodal Storyboard & Dynamic Subtitles](docs/v2.0.0.md)
 - [v2.1.0 — Production Polish, Concept Cards, Studio Audio & CI](docs/v2.1.0.md)
 - [v3.0.0 — Visual Upgrade, Tech Dark Design System & Fast Render](docs/v3.0.0.md)
+- [v3.1.0 — Visual Finishing Touches (Count-Up Stats, Section Tags & Outro Card)](docs/v3.1.0.md)
 
 ---
 

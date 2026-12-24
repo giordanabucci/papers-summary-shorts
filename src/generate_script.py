@@ -1,9 +1,37 @@
 import json
 import os
+import time
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from PIL import Image
+
+
+FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']
+
+
+def _call_gemini_with_retry(client, model, contents, config, retries=3, base_delay=3.0):
+    models_to_try = [model] + [m for m in FALLBACK_MODELS if m != model]
+    last_err = None
+    for m in models_to_try:
+        for attempt in range(retries):
+            try:
+                return client.models.generate_content(model=m, contents=contents, config=config)
+            except Exception as err:
+                last_err = err
+                err_str = str(err)
+                if '503' in err_str or 'UNAVAILABLE' in err_str or '429' in err_str:
+                    if attempt + 1 < retries:
+                        wait = base_delay * (attempt + 1)
+                        print(f'{m} indisponível (tentativa {attempt + 1}/{retries}). Aguardando {wait:.0f}s...')
+                        time.sleep(wait)
+                    else:
+                        print(f'{m} indisponível após {retries} tentativas; tentando próximo modelo...')
+                elif '404' in err_str or 'NOT_FOUND' in err_str:
+                    break
+                else:
+                    raise
+    raise last_err
 
 
 def _load_figure_thumbnails(figures, max_size=512):
@@ -113,7 +141,10 @@ def generate_script(
     with open(meta_path, 'r', encoding='utf-8') as f:
         paper_content = f.read()[:30_000]
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(api_version='v1beta'),
+    )
     fig_thumbs = _load_figure_thumbnails(manifest.get('figures', []))
 
     num_pages = len(manifest.get('pages', []))
@@ -190,11 +221,7 @@ Paper text:
         temperature=0.4,
     )
 
-    response = client.models.generate_content(
-        model=model,
-        contents=contents,
-        config=config,
-    )
+    response = _call_gemini_with_retry(client, model=model, contents=contents, config=config)
     storyboard = json.loads(response.text)
 
     # Garante duração na faixa de ~2m00s+ a 1.15x
@@ -207,10 +234,8 @@ Paper text:
             f'keeping the exact same JSON schema, valid page/figure indices, and factual accuracy from the paper.\n\n'
             f'Current JSON:\n{json.dumps(storyboard, ensure_ascii=False)}'
         )
-        retry_resp = client.models.generate_content(
-            model=model,
-            contents=[instructions, expand_prompt],
-            config=config,
+        retry_resp = _call_gemini_with_retry(
+            client, model=model, contents=[instructions, expand_prompt], config=config
         )
         storyboard = json.loads(retry_resp.text)
 

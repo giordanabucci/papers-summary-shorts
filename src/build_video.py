@@ -259,19 +259,13 @@ def _render_header_overlay(paper_title, published_year):
         outline=(56, 189, 248, 170),
         width=3,
     )
-    # Linha luminosa laranja no topo central do banner
-    draw.rounded_rectangle(
-        [(VIDEO_WIDTH // 2 - 110, cy + 2), (VIDEO_WIDTH // 2 + 110, cy + 9)],
-        radius=4,
-        fill=COLOR_ACCENT_GOLD,
-    )
 
     # Badge ARXIV • <ANO> em laranja vibrante
     badge_text = f'ARXIV • {published_year}' if published_year else 'ARXIV'
     bw = int(draw.textlength(badge_text, font=badge_font)) + 40
     bh = 38
     bx = (VIDEO_WIDTH - bw) // 2
-    by = cy + 22
+    by = cy + 18
     draw.rounded_rectangle(
         [(bx, by), (bx + bw, by + bh)],
         radius=19,
@@ -302,8 +296,37 @@ def _render_header_overlay(paper_title, published_year):
     return np.array(canvas)
 
 
-def _render_figure_card(img_path, caption=''):
-    """Renderiza figura do paper dentro de um card arredondado com sombra e legenda."""
+ROLE_LABELS = {
+    'hook': 'HOOK',
+    'problem': 'PROBLEM',
+    'gap': 'THE GAP',
+    'method': 'METHOD',
+    'architecture': 'METHOD',
+    'result': 'RESULTS',
+    'limitation': 'LIMITATION',
+    'takeaway': 'TAKEAWAY',
+}
+
+
+def _format_role_tag(role):
+    if not role:
+        return ''
+    return ROLE_LABELS.get(str(role).strip().lower(), str(role).strip().upper()[:14])
+
+
+def _draw_role_pill(draw, role_tag, x, y, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_CYAN):
+    if not role_tag:
+        return 0
+    pill_font = _load_font(20, heavy=True)
+    pw = int(draw.textlength(role_tag, font=pill_font)) + 28
+    ph = 32
+    draw.rounded_rectangle([(x, y), (x + pw, y + ph)], radius=16, fill=fill, outline=text_color, width=2)
+    draw.text((x + 14, y + 4), role_tag, font=pill_font, fill=text_color)
+    return ph
+
+
+def _render_figure_card(img_path, caption='', role=''):
+    """Renderiza figura do paper dentro de um card arredondado com sombra, tag de seção e legenda."""
     with Image.open(img_path) as raw:
         if raw.mode in ('RGBA', 'LA') or (raw.mode == 'P' and 'transparency' in raw.info):
             rgba = raw.convert('RGBA')
@@ -312,13 +335,15 @@ def _render_figure_card(img_path, caption=''):
         else:
             fig = raw.convert('RGB')
 
-    max_w, max_h = 900, 800
+    max_w, max_h = 900, 780
     fig.thumbnail((max_w, max_h), Image.Resampling.LANCZOS)
 
+    role_tag = _format_role_tag(role)
     pad = 26
+    top_bar_h = 46 if role_tag else 0
     caption_h = 64 if caption else 0
-    card_w = fig.width + pad * 2
-    card_h = fig.height + pad * 2 + caption_h
+    card_w = max(fig.width + pad * 2, 360)
+    card_h = fig.height + pad * 2 + top_bar_h + caption_h
 
     shadow_pad = 30
     total_w = card_w + shadow_pad * 2
@@ -342,7 +367,11 @@ def _render_figure_card(img_path, caption=''):
         outline=COLOR_ACCENT_CYAN,
         width=4,
     )
-    card.paste(fig, (pad, pad))
+    if role_tag:
+        _draw_role_pill(cdraw, role_tag, pad, 14, fill=(15, 23, 42, 235), text_color=COLOR_ACCENT_CYAN)
+
+    fig_x = (card_w - fig.width) // 2
+    card.paste(fig, (fig_x, pad + top_bar_h))
 
     if caption:
         cap_font = _load_font(30, heavy=False)
@@ -365,12 +394,13 @@ def _render_figure_card(img_path, caption=''):
     return np.array(shadow)
 
 
-def _render_stat_card(stat_value, stat_label=''):
+def _render_stat_card(stat_value, stat_label='', role=''):
     """Renderiza um card tipográfico de alto impacto para métricas/resultados."""
     val_font = _load_font(112, heavy=True)
     lbl_font = _load_font(38, heavy=False)
+    role_tag = _format_role_tag(role)
 
-    card_w, card_h = 900, 350
+    card_w, card_h = 900, 380 if role_tag else 350
     shadow_pad = 28
     total_w, total_h = card_w + shadow_pad * 2, card_h + shadow_pad * 2
 
@@ -392,17 +422,23 @@ def _render_stat_card(stat_value, stat_label=''):
         outline=COLOR_ACCENT_GOLD,
         width=5,
     )
-    # Barra superior de acento dourado
     cdraw.rounded_rectangle(
         [(card_w // 2 - 90, 16), (card_w // 2 + 90, 24)],
         radius=4,
         fill=COLOR_ACCENT_GOLD,
     )
 
+    val_y = 52
+    if role_tag:
+        pill_font = _load_font(20, heavy=True)
+        pw = int(cdraw.textlength(role_tag, font=pill_font)) + 28
+        _draw_role_pill(cdraw, role_tag, (card_w - pw) // 2, 36, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_CYAN)
+        val_y = 82
+
     val_str = str(stat_value).strip()
     vw = int(cdraw.textlength(val_str, font=val_font))
     cdraw.text(
-        ((card_w - vw) // 2, 52),
+        ((card_w - vw) // 2, val_y),
         val_str,
         font=val_font,
         fill=COLOR_ACCENT_GOLD,
@@ -412,7 +448,7 @@ def _render_stat_card(stat_value, stat_label=''):
 
     if stat_label:
         lines = _wrap_text(cdraw, stat_label, lbl_font, card_w - 80)[:2]
-        ly = 204
+        ly = val_y + 150
         for line in lines:
             lw = int(cdraw.textlength(line, font=lbl_font))
             cdraw.text(
@@ -427,10 +463,124 @@ def _render_stat_card(stat_value, stat_label=''):
     return np.array(shadow)
 
 
-def _render_concept_card(title, bullets, visible_count=None):
-    """Renderiza card escuro tech com barra de acento e suporte a bullets progressivos."""
+def _parse_countup_stat(stat_value):
+    """Extrai (prefix, target_float, decimals, suffix) para animar count-up de métricas."""
+    text = str(stat_value or '').strip()
+    m = re.match(r'^([^0-9-]*)(\d+(?:\.\d+)?)(.*)$', text)
+    if not m:
+        return None
+    prefix, num_str, suffix = m.group(1), m.group(2), m.group(3)
+    target = float(num_str)
+    if target <= 0:
+        return None
+    decimals = len(num_str.split('.')[1]) if '.' in num_str else 0
+    return prefix, target, decimals, suffix
+
+
+def _make_animated_stat_clips(stat_value, stat_label, start, duration, role=''):
+    """Anima count-up rápido (0 -> valor) nos primeiros 0.48s e mantém o card final nítido."""
+    parsed = _parse_countup_stat(stat_value)
+    final_arr = _render_stat_card(stat_value, stat_label=stat_label, role=role)
+    if not parsed or duration < 0.8:
+        return [_make_animated_overlay_clip(final_arr, start, duration)]
+
+    prefix, target, decimals, suffix = parsed
+    card_h, card_w, _ = final_arr.shape
+    target_x = (VIDEO_WIDTH - card_w) // 2
+    target_y = OVERLAY_TOP_Y + max(0, (OVERLAY_BAND_HEIGHT - card_h) // 2)
+
+    countup_dur = min(0.48, duration * 0.35)
+    steps = 12
+    step_dur = countup_dur / steps
+    clips = []
+
+    for i in range(steps):
+        p = (i + 1) / float(steps)
+        eased = 1.0 - (1.0 - p) ** 3
+        cur_val = target * eased
+        formatted = f'{prefix}{cur_val:.{decimals}f}{suffix}' if decimals > 0 else f'{prefix}{int(round(cur_val))}{suffix}'
+        arr = _render_stat_card(formatted, stat_label=stat_label, role=role)
+        dy = int(round((1.0 - eased) * 55))
+        clips.append(
+            ImageClip(arr)
+            .with_start(start + i * step_dur)
+            .with_duration(step_dur)
+            .with_position((target_x, target_y + dy))
+        )
+
+    hold_start = start + countup_dur
+    hold_dur = max(0.2, duration - countup_dur)
+    fade_out_dur = min(0.20, hold_dur * 0.25)
+    hold_clip = ImageClip(final_arr).with_start(hold_start).with_duration(hold_dur).with_position((target_x, target_y))
+    if fade_out_dur > 0.05:
+        hold_clip = hold_clip.with_effects([CrossFadeOut(fade_out_dur)])
+    clips.append(hold_clip)
+    return clips
+
+
+def _render_outro_card(paper_title, published_year, closing_line=''):
+    """Renderiza card de encerramento limpo para a última cena (takeaway)."""
+    title_font = _load_font(36, heavy=True)
+    sub_font = _load_font(30, heavy=False)
+    cta_font = _load_font(28, heavy=True)
+
+    card_w = 900
+    pad_x = 46
+    dummy = Image.new('RGBA', (1, 1))
+    ddraw = ImageDraw.Draw(dummy)
+    headline = (closing_line or paper_title).strip()
+    h_lines = _wrap_text(ddraw, headline, title_font, card_w - pad_x * 2)[:3]
+    card_h = 150 + len(h_lines) * 48 + 90
+
+    shadow_pad = 28
+    total_w, total_h = card_w + shadow_pad * 2, card_h + shadow_pad * 2
+    shadow = Image.new('RGBA', (total_w, total_h), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(shadow)
+    sdraw.rounded_rectangle(
+        [(shadow_pad, shadow_pad + 12), (shadow_pad + card_w, shadow_pad + card_h + 12)],
+        radius=30,
+        fill=COLOR_SHADOW,
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=18))
+
+    card = Image.new('RGBA', (card_w, card_h), (0, 0, 0, 0))
+    cdraw = ImageDraw.Draw(card)
+    cdraw.rounded_rectangle(
+        [(0, 0), (card_w - 1, card_h - 1)],
+        radius=26,
+        fill=COLOR_CARD_DARK,
+        outline=COLOR_ACCENT_GOLD,
+        width=4,
+    )
+    cdraw.rounded_rectangle([(card_w // 2 - 90, 16), (card_w // 2 + 90, 24)], radius=4, fill=COLOR_ACCENT_GOLD)
+
+    tag = f'FULL PAPER • ARXIV {published_year}' if published_year else 'FULL PAPER • ARXIV'
+    pill_font = _load_font(20, heavy=True)
+    pw = int(cdraw.textlength(tag, font=pill_font)) + 28
+    _draw_role_pill(cdraw, tag, (card_w - pw) // 2, 42, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_GOLD)
+
+    y = 104
+    for line in h_lines:
+        lw = int(cdraw.textlength(line, font=title_font))
+        cdraw.text(((card_w - lw) // 2, y), line, font=title_font, fill=COLOR_TEXT_PRIMARY)
+        y += 48
+
+    cta = 'Link to the full paper in description'
+    cw = int(cdraw.textlength(cta, font=cta_font)) + 44
+    cx = (card_w - cw) // 2
+    cy = card_h - 74
+    cdraw.rounded_rectangle([(cx, cy), (cx + cw, cy + 48)], radius=24, fill=(14, 165, 233, 45), outline=COLOR_ACCENT_CYAN, width=2)
+    cdraw.text((cx + 22, cy + 9), cta, font=cta_font, fill=COLOR_ACCENT_CYAN)
+
+    shadow.alpha_composite(card, (shadow_pad, shadow_pad))
+    return np.array(shadow)
+
+
+def _render_concept_card(title, bullets, visible_count=None, role=''):
+    """Renderiza card escuro tech com barra de acento, tag de seção e suporte a bullets progressivos."""
     title_font = _load_font(42, heavy=True)
     bullet_font = _load_font(34, heavy=False)
+    role_tag = _format_role_tag(role)
 
     bullets = bullets[:3]
     if visible_count is None:
@@ -440,12 +590,13 @@ def _render_concept_card(title, bullets, visible_count=None):
     card_w = 900
     pad_x = 46
     pad_y = 40
+    role_h = 40 if role_tag else 0
 
     dummy = Image.new('RGBA', (1, 1))
     ddraw = ImageDraw.Draw(dummy)
     wrapped_bullets = [_wrap_text(ddraw, b, bullet_font, card_w - pad_x * 2 - 48)[:2] for b in bullets]
     bullet_block_h = sum(len(lines) * 44 + 22 for lines in wrapped_bullets)
-    card_h = max(300, pad_y * 2 + 76 + bullet_block_h)
+    card_h = max(300, pad_y * 2 + role_h + 76 + bullet_block_h)
 
     shadow_pad = 28
     total_w, total_h = card_w + shadow_pad * 2, card_h + shadow_pad * 2
@@ -468,18 +619,20 @@ def _render_concept_card(title, bullets, visible_count=None):
         outline=COLOR_ACCENT_CYAN,
         width=4,
     )
-    # Barra superior de acento ciano
     cdraw.rounded_rectangle(
         [(pad_x, 18), (pad_x + 120, 26)],
         radius=4,
         fill=COLOR_ACCENT_CYAN,
     )
+    if role_tag:
+        _draw_role_pill(cdraw, role_tag, pad_x, 38, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_CYAN)
 
+    title_y = pad_y + role_h + 4
     title_lines = _wrap_text(cdraw, title, title_font, card_w - pad_x * 2)[:1]
     if title_lines:
-        cdraw.text((pad_x, pad_y + 4), title_lines[0], font=title_font, fill=COLOR_ACCENT_CYAN)
+        cdraw.text((pad_x, title_y), title_lines[0], font=title_font, fill=COLOR_ACCENT_CYAN)
 
-    y = pad_y + 74
+    y = title_y + 70
     for b_idx, lines in enumerate(wrapped_bullets):
         if b_idx < visible_count:
             is_newest = (b_idx == visible_count - 1)
@@ -561,13 +714,13 @@ def _compute_bullet_reveal_times(bullets, start, duration, scene_words=None):
     return reveal_times
 
 
-def _make_progressive_concept_clips(title, bullets, start, duration, scene_words=None):
+def _make_progressive_concept_clips(title, bullets, start, duration, scene_words=None, role=''):
     """Cria sequência de clips revelando os bullets do concept_card sincronizados com a fala."""
     bullets = bullets[:3]
     n = max(1, len(bullets))
     reveal_times = _compute_bullet_reveal_times(bullets, start, duration, scene_words=scene_words)
 
-    sample = _render_concept_card(title, bullets, visible_count=n)
+    sample = _render_concept_card(title, bullets, visible_count=n, role=role)
     card_h, card_w, _ = sample.shape
     target_x = (VIDEO_WIDTH - card_w) // 2
     target_y = OVERLAY_TOP_Y + max(0, (OVERLAY_BAND_HEIGHT - card_h) // 2)
@@ -582,7 +735,7 @@ def _make_progressive_concept_clips(title, bullets, start, duration, scene_words
         seg_start = reveal_times[idx]
         seg_end = reveal_times[idx + 1] if idx + 1 < n else (start + duration)
         seg_dur = max(0.15, seg_end - seg_start)
-        arr = _render_concept_card(title, bullets, visible_count=idx + 1)
+        arr = _render_concept_card(title, bullets, visible_count=idx + 1, role=role)
 
         if idx == 0:
             def pos_fn(t, _ed=enter_dur, _tx=target_x, _ty=target_y):
@@ -801,16 +954,20 @@ def build_final_video(
         ov = scene.get('overlay') or {'type': 'none'}
         ov_type = ov.get('type', 'none')
         ov_dur = max(0.3, entry['end'] - entry['start'])
+        role = scene.get('role', '')
+        is_last_scene = (idx == len(scene_timeline) - 1)
 
         if ov_type == 'figure':
             fig_path = figures.get(ov.get('fig_index'))
             if fig_path and os.path.exists(fig_path):
-                card_arr = _render_figure_card(fig_path, caption=ov.get('caption', ''))
+                card_arr = _render_figure_card(fig_path, caption=ov.get('caption', ''), role=role)
                 overlay_clips.append(_make_animated_overlay_clip(card_arr, seg_start, ov_dur))
                 overlay_entry_times.append(seg_start)
         elif ov_type == 'stat_callout' and ov.get('stat_value'):
-            card_arr = _render_stat_card(ov['stat_value'], stat_label=ov.get('stat_label', ''))
-            overlay_clips.append(_make_animated_overlay_clip(card_arr, seg_start, ov_dur))
+            stat_clips = _make_animated_stat_clips(
+                ov['stat_value'], ov.get('stat_label', ''), seg_start, ov_dur, role=role
+            )
+            overlay_clips.extend(stat_clips)
             overlay_entry_times.append(seg_start)
         elif ov_type == 'concept_card' and ov.get('title') and ov.get('bullets'):
             scene_words = [
@@ -819,11 +976,22 @@ def build_final_video(
             ]
             rev_times = _compute_bullet_reveal_times(ov['bullets'][:3], seg_start, ov_dur, scene_words=scene_words)
             prog_clips = _make_progressive_concept_clips(
-                ov['title'], ov['bullets'], seg_start, ov_dur, scene_words=scene_words
+                ov['title'], ov['bullets'], seg_start, ov_dur, scene_words=scene_words, role=role
             )
             overlay_clips.extend(prog_clips)
             overlay_entry_times.append(seg_start)
             bullet_reveal_times.extend(rev_times[1:])
+        elif is_last_scene and ov_type == 'none':
+            # Card de encerramento limpo na última cena (takeaway)
+            narration_sentences = [s.strip() for s in re.split(r'(?<=[.?!])\s+', scene.get('narration', '')) if s.strip()]
+            closing_line = narration_sentences[-1] if narration_sentences else ''
+            outro_arr = _render_outro_card(
+                manifest.get('title', storyboard.get('paper_title', 'Research Paper')),
+                manifest.get('published_year', storyboard.get('published_year', '')),
+                closing_line=closing_line,
+            )
+            overlay_clips.append(_make_animated_overlay_clip(outro_arr, seg_start, ov_dur))
+            overlay_entry_times.append(seg_start)
 
     bg_track = _make_background_track(scene_bg_specs, total_duration=total_duration, crossfade_sec=0.25)
 
