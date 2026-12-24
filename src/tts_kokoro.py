@@ -24,12 +24,15 @@ def synthesize_storyboard(
     full_audio_path='workspace/audio_full.wav',
     model_id=DEFAULT_MODEL,
     voice='am_michael',
-    speed=1.0,
-    lang_code='a',
-    scene_pause_sec=0.25,
+    speed=1.22,
+    lang_code=None,
+    scene_pause_sec=0.125,
 ):
     """Sintetiza cada cena do storyboard com Kokoro-82M (MLX) e retorna a timeline exata."""
     from mlx_audio.tts.utils import load_model
+
+    if lang_code is None:
+        lang_code = 'b' if (voice or '').startswith('b') else 'a'
 
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(os.path.dirname(full_audio_path) or '.', exist_ok=True)

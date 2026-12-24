@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to **Papers Summary Shorts** are documented in this file.
+Each release also has a dedicated architectural document under `docs/`.
+
+---
+
+## [v2.1.0] — Polish, Concept Cards, Studio Audio & CI (PR #1)
+
+Detailed doc: [docs/v2.1.0.md](docs/v2.1.0.md)
+
+### Added
+- **Concept Cards (`concept_card`)**: Structured dark cards with a title and 2–3 bullet points for explanatory scenes without figures.
+- **Studio Audio Post-Processing (`src/audio_post.py`)**: Voice EQ (`highpass=80Hz`), gentle compression, YouTube-standard loudness normalization (`-14 LUFS`), subtle ambient background music (`-24 dB`, supports `assets/bgm.mp3` or procedural ambient pad), and soft card-entry SFX.
+- **Top & Bottom Dark Gradients**: Smooth edge gradients improving contrast for both the header and dynamic subtitles over scrolling PDF pages.
+- **Top Progress Bar**: Thin cyan progress indicator spanning the full video duration.
+- **Crossfades Between Pages**: `0.25s` crossfade transitions between consecutive scrolling paper scenes.
+- **Publishing-Ready Outputs**: Named outputs `output/<arxiv_id>_<slug>.mp4` plus `output/<arxiv_id>_<slug>_post.txt` with YouTube title, description, authors, arXiv URL, and hashtags.
+- **Automated Testing & CI**: Offline `pytest` unit test suite (`tests/`), `pytest.ini`, and GitHub Actions CI workflow (`.github/workflows/ci.yml`).
+
+### Changed
+- **Faster Pacing**: Increased default Kokoro-82M speaking speed from `1.0x` to `1.22x`, tuned inter-scene pauses to `0.125s` (preserving natural breath between sentences), and expanded storyboard target to 9–12 scenes (310–380 words) with an energetic, conversational tone.
+- **Faithful Paper Header**: Replaced category badge and LLM summary title with `arXiv • <year>` and the original paper title.
+- **Safer arXiv Fetching**: Reduced `arxiv.Client` page size to `5` with retry backoff and moved workspace cleanup to happen *after* successful PDF download.
+
+---
+
+## [v2.0.0] — Local Kokoro-82M TTS, Multimodal Storyboard & Dynamic Subtitles
+
+Detailed doc: [docs/v2.0.0.md](docs/v2.0.0.md)
+
+### Added
+- **Local Kokoro-82M TTS (`src/tts_kokoro.py`)**: Natural English narration running locally on Apple Silicon GPU via `mlx-audio` (`mlx-community/Kokoro-82M-bf16`), synthesized scene-by-scene for exact audio-visual sync, with Hugging Face cache stored on the external drive (`.cache/huggingface`).
+- **Multimodal Storyboarding (`src/generate_script.py`)**: Sends paper text + figure thumbnails to Gemini 2.5 Flash to generate structured `workspace/storyboard.json` (~1m30s–2m30s) pairing each scene with background pages, figures, stat callouts, and emphasis phrases.
+- **Scrolling Paper Background (`src/build_video.py`)**: Renders PDF pages (`workspace/pages/`) and animates smooth alternating camera pans behind rounded figure cards and bold metric callouts.
+- **Word-Level Dynamic Subtitles (`src/subtitles.py`)**: Uses `mlx-whisper` with `word_timestamps=True`, grouping 2–4 words with active-word cyan highlight and enlarged gold pop-in emphasis for metrics and key phrases.
+
+---
+
+## [v1.0.0] — Initial Working MVP
+
+Detailed doc: [docs/v1.0.0.md](docs/v1.0.0.md)
+
+### Added
+- Basic 3-step pipeline (`fetch_paper.py`, `generate_script.py`, `build_video.py`, `main.py`).
+- arXiv PDF download (`requests` + `pymupdf`) and raster figure extraction with page-render fallback.
+- Single-block narration script generation (~45–55s) with Gemini 2.5 Flash.
+- macOS native `say -v Samantha` TTS, `mlx-whisper` segment-level transcription, static figure slideshow, and Pillow subtitle rendering exported via `h264_videotoolbox`.
