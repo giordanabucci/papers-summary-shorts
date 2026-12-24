@@ -259,19 +259,13 @@ def _render_header_overlay(paper_title, published_year):
         outline=(56, 189, 248, 170),
         width=3,
     )
-    # Linha luminosa laranja no topo central do banner
-    draw.rounded_rectangle(
-        [(VIDEO_WIDTH // 2 - 110, cy + 2), (VIDEO_WIDTH // 2 + 110, cy + 9)],
-        radius=4,
-        fill=COLOR_ACCENT_GOLD,
-    )
 
     # Badge ARXIV • <ANO> em laranja vibrante
     badge_text = f'ARXIV • {published_year}' if published_year else 'ARXIV'
     bw = int(draw.textlength(badge_text, font=badge_font)) + 40
     bh = 38
     bx = (VIDEO_WIDTH - bw) // 2
-    by = cy + 22
+    by = cy + 18
     draw.rounded_rectangle(
         [(bx, by), (bx + bw, by + bh)],
         radius=19,
@@ -438,7 +432,7 @@ def _render_stat_card(stat_value, stat_label='', role=''):
     if role_tag:
         pill_font = _load_font(20, heavy=True)
         pw = int(cdraw.textlength(role_tag, font=pill_font)) + 28
-        _draw_role_pill(cdraw, role_tag, (card_w - pw) // 2, 36, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_GOLD)
+        _draw_role_pill(cdraw, role_tag, (card_w - pw) // 2, 36, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_CYAN)
         val_y = 82
 
     val_str = str(stat_value).strip()
@@ -631,7 +625,7 @@ def _render_concept_card(title, bullets, visible_count=None, role=''):
         fill=COLOR_ACCENT_CYAN,
     )
     if role_tag:
-        _draw_role_pill(cdraw, role_tag, pad_x, 38, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_GOLD)
+        _draw_role_pill(cdraw, role_tag, pad_x, 38, fill=(30, 41, 59, 235), text_color=COLOR_ACCENT_CYAN)
 
     title_y = pad_y + role_h + 4
     title_lines = _wrap_text(cdraw, title, title_font, card_w - pad_x * 2)[:1]
