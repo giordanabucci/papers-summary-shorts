@@ -459,24 +459,91 @@ def _render_concept_card(title, bullets, visible_count=None):
     return np.array(shadow)
 
 
-def _make_progressive_concept_clips(title, bullets, start, duration):
-    """Cria sequência de clips revelando os bullets do concept_card um por um durante a cena."""
+_STOPWORDS = {
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'over', 'under',
+    'are', 'was', 'were', 'has', 'have', 'had', 'not', 'but', 'can', 'will',
+    'they', 'their', 'them', 'when', 'where', 'what', 'which', 'how', 'why',
+    'our', 'its', 'more', 'most', 'very', 'than', 'then', 'only', 'also',
+}
+
+
+def _compute_bullet_reveal_times(bullets, start, duration, scene_words=None):
+    """Calcula timestamps reais de entrada para cada bullet usando palavras faladas na cena."""
+    n = len(bullets)
+    if n <= 1:
+        return [start]
+
+    end = start + duration
+    reveal_times = [start]
+    words = [w for w in (scene_words or []) if start - 0.15 <= w['start'] <= end]
+
+    # Identifica inícios de frase na cena (para fallback natural caso não haja match exato)
+    sentence_starts = []
+    for i, w in enumerate(words):
+        if i == 0:
+            sentence_starts.append(w['start'])
+        elif re.search(r'[.?!;:]$', words[i - 1]['word']):
+            sentence_starts.append(w['start'])
+
+    min_gap = min(1.0, duration / (n * 2.2))
+
+    for b_idx in range(1, n):
+        prev_t = reveal_times[-1]
+        remaining_bullets = n - b_idx
+        max_allowed = end - max(0.8, remaining_bullets * 0.7)
+
+        # 1. Tenta casar palavras-chave do bullet na transcrição da cena
+        tokens = [
+            tok for tok in re.findall(r'[a-z0-9]+', bullets[b_idx].lower())
+            if len(tok) >= 4 and tok not in _STOPWORDS
+        ]
+        matched_t = None
+        if tokens and words:
+            for w in words:
+                if w['start'] < prev_t + min_gap or w['start'] > max_allowed:
+                    continue
+                w_norm = re.sub(r'[^a-z0-9]+', '', w['word'].lower())
+                if any(w_norm.startswith(tok[:5]) or tok.startswith(w_norm[:5]) for tok in tokens if len(w_norm) >= 4):
+                    matched_t = max(prev_t + min_gap, w['start'] - 0.15)
+                    break
+
+        # 2. Fallback: alinha no próximo início de frase dentro da janela válida
+        if matched_t is None and sentence_starts:
+            for st in sentence_starts:
+                if prev_t + min_gap <= st <= max_allowed:
+                    matched_t = st
+                    break
+
+        # 3. Fallback final: distribui proporcionalmente no tempo restante
+        if matched_t is None:
+            matched_t = prev_t + (end - prev_t) / (remaining_bullets + 1)
+
+        reveal_times.append(min(max_allowed, max(prev_t + 0.4, matched_t)))
+
+    return reveal_times
+
+
+def _make_progressive_concept_clips(title, bullets, start, duration, scene_words=None):
+    """Cria sequência de clips revelando os bullets do concept_card sincronizados com a fala."""
     bullets = bullets[:3]
     n = max(1, len(bullets))
-    step_dur = duration / n
+    reveal_times = _compute_bullet_reveal_times(bullets, start, duration, scene_words=scene_words)
 
     sample = _render_concept_card(title, bullets, visible_count=n)
     card_h, card_w, _ = sample.shape
     target_x = (VIDEO_WIDTH - card_w) // 2
     target_y = OVERLAY_TOP_Y + max(0, (OVERLAY_BAND_HEIGHT - card_h) // 2)
 
-    enter_dur = min(0.32, step_dur * 0.4)
-    fade_out_dur = min(0.20, step_dur * 0.3)
+    first_dur = (reveal_times[1] - reveal_times[0]) if n > 1 else duration
+    last_dur = (start + duration) - reveal_times[-1]
+    enter_dur = min(0.32, first_dur * 0.4)
+    fade_out_dur = min(0.20, last_dur * 0.3)
 
     clips = []
     for idx in range(n):
-        seg_start = start + idx * step_dur
-        seg_dur = (start + duration) - seg_start if idx == n - 1 else step_dur
+        seg_start = reveal_times[idx]
+        seg_end = reveal_times[idx + 1] if idx + 1 < n else (start + duration)
+        seg_dur = max(0.15, seg_end - seg_start)
         arr = _render_concept_card(title, bullets, visible_count=idx + 1)
 
         if idx == 0:
@@ -682,11 +749,12 @@ def build_final_video(
         speed=speed,
     )
 
-    # 2. Legendas dinâmicas palavra-a-palavra com ênfase (usando a voz limpa para precisão máxima)
-    subtitle_clips = build_dynamic_subtitles(
+    # 2. Legendas dinâmicas palavra-a-palavra com ênfase (retorna também words para sincronia de bullets)
+    subtitle_clips, transcribed_words = build_dynamic_subtitles(
         audio_path=raw_audio_path,
         scene_timeline=scene_timeline,
         total_duration=total_duration,
+        return_words=True,
     )
 
     # 3. Trilha de fundo otimizada (pan suave + crossfade NumPy) + overlays animados sincronizados
@@ -723,7 +791,13 @@ def build_final_video(
             overlay_clips.append(_make_animated_overlay_clip(card_arr, seg_start, ov_dur))
             overlay_entry_times.append(seg_start)
         elif ov_type == 'concept_card' and ov.get('title') and ov.get('bullets'):
-            prog_clips = _make_progressive_concept_clips(ov['title'], ov['bullets'], seg_start, ov_dur)
+            scene_words = [
+                w for w in transcribed_words
+                if entry['start'] - 0.15 <= w['start'] <= entry['end'] + 0.15
+            ]
+            prog_clips = _make_progressive_concept_clips(
+                ov['title'], ov['bullets'], seg_start, ov_dur, scene_words=scene_words
+            )
             overlay_clips.extend(prog_clips)
             overlay_entry_times.append(seg_start)
 

@@ -211,6 +211,7 @@ def build_dynamic_subtitles(
     scene_timeline,
     total_duration,
     srt_path='workspace/subs.srt',
+    return_words=False,
 ):
     """Gera lista de ImageClips de legendas dinâmicas palavra-a-palavra com ênfase."""
     words = transcribe_words(audio_path=audio_path, srt_path=srt_path)
@@ -274,4 +275,6 @@ def build_dynamic_subtitles(
                     .with_position(('center', y_pos))
                 )
 
+    if return_words:
+        return clips, words
     return clips

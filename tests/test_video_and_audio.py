@@ -9,6 +9,7 @@ from src.build_video import (
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
     _build_output_paths,
+    _compute_bullet_reveal_times,
     _make_background_track,
     _make_progress_bar_clip,
     _make_progressive_concept_clips,
@@ -23,7 +24,7 @@ from src.build_video import (
     _render_top_gradient,
     _write_post_metadata,
 )
-from src.fetch_paper import _extract_vector_figures
+from src.fetch_paper import _extract_vector_figures, _is_meaningful_figure
 
 
 def test_header_and_gradients_dimensions():
@@ -66,6 +67,27 @@ def test_cards_progressive_bullets_and_background_track(tmp_path):
     for c in prog_clips:
         c.close()
 
+    # Sincronia de bullets com palavras faladas
+    words = [
+        {'word': 'Sparse', 'start': 10.0, 'end': 10.4},
+        {'word': 'graph', 'start': 10.4, 'end': 10.8},
+        {'word': 'models', 'start': 10.8, 'end': 11.2},
+        {'word': 'face', 'start': 11.2, 'end': 11.5},
+        {'word': 'noisy', 'start': 12.6, 'end': 13.0},
+        {'word': 'semantic', 'start': 13.0, 'end': 13.5},
+        {'word': 'priors,', 'start': 13.5, 'end': 14.0},
+        {'word': 'requiring', 'start': 15.0, 'end': 15.5},
+        {'word': 'an', 'start': 15.5, 'end': 15.7},
+        {'word': 'adaptive', 'start': 16.2, 'end': 16.7},
+        {'word': 'evidence', 'start': 16.7, 'end': 17.2},
+        {'word': 'gate.', 'start': 17.2, 'end': 17.8},
+    ]
+    times = _compute_bullet_reveal_times(bullets, start=10.0, duration=9.0, scene_words=words)
+    assert len(times) == 3
+    assert times[0] == 10.0
+    assert 12.0 <= times[1] <= 13.0
+    assert 15.5 <= times[2] <= 16.7
+
     page0 = tmp_path / 'page0.png'
     page1 = tmp_path / 'page1.png'
     Image.new('RGB', (1200, 1600), (240, 240, 240)).save(page0)
@@ -95,18 +117,31 @@ def test_vector_figure_extraction_and_thumbnail(tmp_path, monkeypatch):
     os.makedirs('workspace/images', exist_ok=True)
     os.makedirs('output', exist_ok=True)
 
-    # Cria PDF sintético com desenho vetorial + legenda "Figure 1: ..."
+    # Rejeita borrão branco uniforme e tira muito estreita (colorbar)
+    blank_img = tmp_path / 'blank.png'
+    Image.new('RGB', (800, 400), (250, 250, 250)).save(blank_img)
+    assert not _is_meaningful_figure(str(blank_img))
+
+    strip_img = tmp_path / 'strip.png'
+    strip_arr = np.zeros((210, 1400, 3), dtype=np.uint8)
+    strip_arr[:, ::2] = 200
+    Image.fromarray(strip_arr).save(strip_img)
+    assert not _is_meaningful_figure(str(strip_img))
+
+    # Cria PDF sintético com desenho vetorial rico + legenda "Figure 1: ..."
     doc = pymupdf.open()
     page = doc.new_page(width=600, height=800)
-    page.draw_rect(pymupdf.Rect(80, 120, 520, 340), color=(0, 0.4, 0.8), fill=(0.9, 0.95, 1.0), width=2)
-    page.draw_line((100, 300), (500, 160), color=(0.8, 0.2, 0.1), width=3)
+    page.draw_rect(pymupdf.Rect(80, 120, 520, 340), color=(0, 0.2, 0.6), fill=(0.15, 0.35, 0.7), width=3)
+    page.draw_rect(pymupdf.Rect(140, 160, 460, 300), color=(1, 1, 1), fill=(0.95, 0.95, 0.95), width=2)
+    page.draw_line((150, 290), (450, 170), color=(0.8, 0.1, 0.1), width=4)
     page.insert_text((80, 370), 'Figure 1: Synthetic vector architecture diagram.', fontsize=12)
 
     extracted = _extract_vector_figures(page, page_num=0, start_idx=0, max_remaining=4)
     doc.close()
 
     assert len(extracted) == 1
-    assert extracted[0]['source'] == 'vector'
+    assert extracted[0]['source'] == 'page_crop'
+    assert 'Figure 1' in extracted[0]['caption']
     assert os.path.exists(extracted[0]['path'])
 
     # Testa geração de thumbnail vertical 1080x1920

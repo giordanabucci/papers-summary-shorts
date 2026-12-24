@@ -119,8 +119,9 @@ def generate_script(
     num_pages = len(manifest.get('pages', []))
     fig_summary = '\n'.join(
         f"- Figure {f['index']}: from page {f['page']} ({f['width']}x{f['height']}px)"
+        + (f" — {f['caption']}" if f.get('caption') else '')
         for f in manifest.get('figures', [])
-    ) or '(No raster figures extracted — use concept_card, stat_callout, or none overlays.)'
+    ) or '(No figures extracted — use concept_card, stat_callout, or none overlays.)'
 
     instructions = f"""You are a technical video director and scriptwriter creating an engaging, fast-paced vertical YouTube Short (~2 minutes to 2 minutes 30 seconds long at 1.15x speaking speed) explaining a Computer Science research paper.
 
@@ -142,7 +143,7 @@ Strict rules:
 3. **Visual-speech alignment (keep the screen alive!)**:
    - Inspect the attached figure thumbnails carefully. Pick `overlay.type = "figure"` when the figure is visually clear, informative, and directly matches THAT scene. Ignore tiny logos, decorative icons, or illegible tables.
    - Use `overlay.type = "stat_callout"` (`stat_value` + `stat_label`) for standout quantitative results.
-   - Use `overlay.type = "concept_card"` (`title` + 2 to 3 crisp `bullets`, max 6 words per bullet) on explanatory scenes without a figure so the viewer always has a visual anchor!
+   - Use `overlay.type = "concept_card"` (`title` + 2 to 3 crisp `bullets`, max 6 words per bullet) on explanatory scenes without a figure so the viewer always has a visual anchor! **CRITICAL for sync**: write the bullets in the **exact chronological order** they are spoken in `narration`, reusing at least 1-2 distinctive keywords from `narration` in each bullet so progressive reveals sync precisely with speech.
    - Reserve `overlay.type = "none"` for only 1 or 2 scenes (e.g., the opening hook or closing takeaway) so the scrolling paper page breathes without feeling empty.
    - Vary `bg_page` across scenes to match the section of the paper being discussed.
 4. **Emphasis phrases**: For each scene, list 1 to 3 short exact phrases (2-4 words each, verbatim from `narration`) that deserve enlarged, high-impact subtitle styling.
