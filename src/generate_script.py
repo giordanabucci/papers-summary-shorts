@@ -28,11 +28,20 @@ def _sanitize_storyboard(storyboard, manifest):
     num_pages = max(1, len(manifest.get('pages', [])))
     num_figs = len(manifest.get('figures', []))
 
-    storyboard.setdefault('short_title', manifest.get('title', 'Research Paper')[:52])
-    storyboard.setdefault(
-        'category_badge',
-        f"arXiv • {manifest.get('primary_category', 'cs.AI')}"
-    )
+    storyboard['paper_title'] = manifest.get('title', 'Research Paper').strip()
+    storyboard['published_year'] = manifest.get('published_year') or 2026
+
+    post_meta = storyboard.get('post_metadata') or {}
+    if not isinstance(post_meta, dict):
+        post_meta = {}
+    storyboard['post_metadata'] = {
+        'youtube_title': (post_meta.get('youtube_title') or storyboard['paper_title'])[:95],
+        'youtube_description': (post_meta.get('youtube_description') or '').strip(),
+        'hashtags': [
+            str(tag).strip() for tag in (post_meta.get('hashtags') or ['#AI', '#MachineLearning', '#arXiv', '#ComputerScience'])
+            if str(tag).strip()
+        ],
+    }
 
     cleaned_scenes = []
     for idx, scene in enumerate(storyboard.get('scenes', []), start=1):
@@ -53,6 +62,16 @@ def _sanitize_storyboard(storyboard, manifest):
         elif ov_type == 'stat_callout':
             if not overlay.get('stat_value'):
                 overlay = {'type': 'none'}
+        elif ov_type == 'concept_card':
+            bullets = [str(b).strip() for b in (overlay.get('bullets') or []) if str(b).strip()][:3]
+            if not overlay.get('title') or not bullets:
+                overlay = {'type': 'none'}
+            else:
+                overlay = {
+                    'type': 'concept_card',
+                    'title': str(overlay['title']).strip(),
+                    'bullets': bullets,
+                }
         else:
             overlay = {'type': 'none'}
 
@@ -79,7 +98,7 @@ def generate_script(
     manifest_path='workspace/assets_manifest.json',
     out_path='workspace/storyboard.json',
     model='gemini-2.5-flash',
-    min_words=245,
+    min_words=280,
 ):
     load_dotenv()
     api_key = (os.getenv('GEMINI_API_KEY') or '').strip()
@@ -101,11 +120,11 @@ def generate_script(
     fig_summary = '\n'.join(
         f"- Figure {f['index']}: from page {f['page']} ({f['width']}x{f['height']}px)"
         for f in manifest.get('figures', [])
-    ) or '(No raster figures extracted — use stat_callout or none overlays.)'
+    ) or '(No raster figures extracted — use concept_card, stat_callout, or none overlays.)'
 
-    instructions = f"""You are a technical video director and scriptwriter creating an engaging, high-retention vertical YouTube Short (1 minute 35 seconds to 2 minutes 10 seconds long) explaining a Computer Science research paper.
+    instructions = f"""You are a technical video director and scriptwriter creating an engaging, fast-paced vertical YouTube Short (~2 minutes to 2 minutes 30 seconds long at 1.15x speaking speed) explaining a Computer Science research paper.
 
-Target length: **260 to 330 words total** across **8 to 11 scenes** (minimum 250 words so the spoken narration lasts at least 95 seconds at ~155 WPM).
+Target length: **310 to 380 words total** across **9 to 12 scenes** (minimum 290 words so the spoken narration lasts around 2m00s to 2m30s at ~175 WPM).
 
 Available visual assets:
 - Background PDF pages: 0 to {max(0, num_pages - 1)} (shown scrolling slowly in the background)
@@ -113,25 +132,29 @@ Available visual assets:
 {fig_summary}
 
 Strict rules:
-1. Write the narration in natural, conversational, punchy **English** — clear and technically accurate without sounding like an academic abstract.
-2. Structure the narrative arc across 8 to 11 scenes:
-   - Scene 1 (`hook`): Immediate 5-8s hook about the real problem or surprising result.
+1. Write the narration in natural, energetic, conversational **English** — clear and technically accurate without sounding like an academic abstract.
+2. Structure the narrative arc across 9 to 12 scenes:
+   - Scene 1 (`hook`): Immediate punchy hook about the real problem or surprising result.
    - Scenes 2-3 (`problem` / `gap`): Why existing approaches fail or hit a bottleneck.
-   - Scenes 4-6 (`method` / `architecture`): Step-by-step intuition of the paper's method.
-   - Scenes 7-8 (`result`): Real benchmark numbers and metrics strictly from the paper (NEVER invent numbers).
+   - Scenes 4-7 (`method` / `architecture`): Step-by-step intuition of the paper's method.
+   - Scenes 8-9 (`result`): Real benchmark numbers and metrics strictly from the paper (NEVER invent numbers).
    - Final scene (`limitation` / `takeaway`): Practical implication or sharp closing question.
-3. **Visual-speech alignment**:
-   - Inspect the attached figure thumbnails carefully. ONLY pick `overlay.type = "figure"` when the figure is visually clear, informative, and directly matches what the narrator is explaining in THAT scene. Ignore tiny logos, decorative icons, or illegible tables.
-   - Use `overlay.type = "stat_callout"` (with a bold `stat_value` like `"+18.4%"` or `"3.2x"` and a short `stat_label`) for key quantitative results or striking facts.
-   - Use `overlay.type = "none"` when letting the scrolling paper page breathe (e.g., hook or takeaway).
-   - Set `bg_page` to the page index most relevant to that scene (vary pages across scenes so the video feels alive).
-4. **Emphasis phrases**: For each scene, list 1 to 3 short exact phrases (2-4 words each, verbatim from `narration`) that deserve enlarged, high-impact subtitle styling (key numbers, breakthroughs, contrast words).
-5. In `narration`, write clean spoken English only — no stage directions, no brackets, no emojis, no markdown. Spell out awkward symbols so TTS reads them naturally (e.g., "18.4 percent" or "3.2 times faster").
+3. **Visual-speech alignment (keep the screen alive!)**:
+   - Inspect the attached figure thumbnails carefully. Pick `overlay.type = "figure"` when the figure is visually clear, informative, and directly matches THAT scene. Ignore tiny logos, decorative icons, or illegible tables.
+   - Use `overlay.type = "stat_callout"` (`stat_value` + `stat_label`) for standout quantitative results.
+   - Use `overlay.type = "concept_card"` (`title` + 2 to 3 crisp `bullets`, max 6 words per bullet) on explanatory scenes without a figure so the viewer always has a visual anchor!
+   - Reserve `overlay.type = "none"` for only 1 or 2 scenes (e.g., the opening hook or closing takeaway) so the scrolling paper page breathes without feeling empty.
+   - Vary `bg_page` across scenes to match the section of the paper being discussed.
+4. **Emphasis phrases**: For each scene, list 1 to 3 short exact phrases (2-4 words each, verbatim from `narration`) that deserve enlarged, high-impact subtitle styling.
+5. In `narration`, write clean spoken English only — no stage directions, no brackets, no emojis, no markdown. Spell out symbols so TTS reads them naturally (e.g., "18.4 percent", "3.2 times faster").
 
 Return ONLY valid JSON matching this exact schema:
 {{
-  "short_title": "Punchy short title (max 50 chars)",
-  "category_badge": "arXiv • {manifest.get('primary_category', 'cs.AI')}",
+  "post_metadata": {{
+    "youtube_title": "Catchy YouTube Shorts title (max 85 chars)",
+    "youtube_description": "2-3 sentence summary of the paper for the YouTube description.",
+    "hashtags": ["#AI", "#MachineLearning", "#arXiv", "#ComputerScience", "#Shorts"]
+  }},
   "scenes": [
     {{
       "id": 1,
@@ -139,11 +162,13 @@ Return ONLY valid JSON matching this exact schema:
       "narration": "Spoken English narration for this scene...",
       "bg_page": 0,
       "overlay": {{
-        "type": "figure | stat_callout | none",
+        "type": "figure | stat_callout | concept_card | none",
         "fig_index": 0,
         "caption": "Short 3-6 word figure label (if type=figure)",
         "stat_value": "+18.4% (if type=stat_callout)",
-        "stat_label": "Short metric description (if type=stat_callout)"
+        "stat_label": "Short metric description (if type=stat_callout)",
+        "title": "Short card heading (if type=concept_card)",
+        "bullets": ["Crisp point 1", "Crisp point 2"]
       }},
       "emphasis_phrases": ["exact phrase from narration"]
     }}
@@ -171,13 +196,13 @@ Paper text:
     )
     storyboard = json.loads(response.text)
 
-    # Garante duração mínima (>= 1m30s ≈ 245+ palavras)
+    # Garante duração na faixa de ~2m00s+ a 1.15x
     word_count = _count_words(storyboard)
     if word_count < min_words:
-        print(f'Roteiro veio curto ({word_count} palavras). Expandindo para atingir 1m30s+...')
+        print(f'Roteiro veio curto ({word_count} palavras). Expandindo para 310-370 palavras...')
         expand_prompt = (
-            f'The storyboard below only has {word_count} words, which is too short (under 90 seconds). '
-            f'Expand the technical explanations and results across the scenes to reach 270 to 330 words total, '
+            f'The storyboard below only has {word_count} words, which is too short at 1.15x speed. '
+            f'Expand the technical explanations and results across the scenes to reach 320 to 375 words total, '
             f'keeping the exact same JSON schema, valid page/figure indices, and factual accuracy from the paper.\n\n'
             f'Current JSON:\n{json.dumps(storyboard, ensure_ascii=False)}'
         )
@@ -190,13 +215,13 @@ Paper text:
 
     storyboard = _sanitize_storyboard(storyboard, manifest)
     final_words = _count_words(storyboard)
-    est_seconds = int(final_words / 2.6)  # ~156 WPM no Kokoro
+    est_seconds = int(final_words / 2.85)  # ~171 WPM a 1.15x
 
     with open(out_path, 'w', encoding='utf-8') as f:
         json.dump(storyboard, f, indent=2, ensure_ascii=False)
 
     print(f'\nStoryboard salvo em "{out_path}"')
-    print(f"Título: {storyboard['short_title']} ({storyboard['category_badge']})")
+    print(f"Artigo: {storyboard['paper_title']} (arXiv • {storyboard['published_year']})")
     print(f"Cenas: {len(storyboard['scenes'])} | Palavras: {final_words} | Duração estimada: ~{est_seconds}s")
     for s in storyboard['scenes']:
         ov = s['overlay']
@@ -205,6 +230,8 @@ Paper text:
             ov_desc += f" #{ov['fig_index']}"
         elif ov['type'] == 'stat_callout':
             ov_desc += f" ({ov.get('stat_value')})"
+        elif ov['type'] == 'concept_card':
+            ov_desc += f" ({ov.get('title')})"
         print(f"  [{s['id']:02d}] ({s['role']}) bg=p{s['bg_page']} | overlay={ov_desc} | {len(s['narration'].split())}w")
 
     return storyboard

@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+from datetime import datetime
 import arxiv
 import pymupdf
 import requests
@@ -11,14 +12,10 @@ os.makedirs('output', exist_ok=True)
 
 
 def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
-    # Limpa assets anteriores para não misturar papers
-    for folder in ('workspace/images', 'workspace/pages'):
-        if os.path.exists(folder):
-            shutil.rmtree(folder)
-        os.makedirs(folder, exist_ok=True)
+    os.makedirs('workspace', exist_ok=True)
     os.makedirs('output', exist_ok=True)
 
-    client = arxiv.Client()
+    client = arxiv.Client(page_size=5, delay_seconds=5.0, num_retries=3)
     search = arxiv.Search(
         query=query,
         max_results=max_results,
@@ -32,6 +29,12 @@ def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
     resp.raise_for_status()
     with open(pdf_path, 'wb') as f:
         f.write(resp.content)
+
+    # Só limpa assets antigos depois que o novo PDF foi baixado com sucesso
+    for folder in ('workspace/images', 'workspace/pages'):
+        if os.path.exists(folder):
+            shutil.rmtree(folder)
+        os.makedirs(folder, exist_ok=True)
 
     doc = pymupdf.open(pdf_path)
     full_text = ''
@@ -78,8 +81,16 @@ def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
     doc.close()
 
     primary_cat = getattr(paper, 'primary_category', None) or 'cs.AI'
+    published = getattr(paper, 'published', None)
+    published_year = published.year if published else datetime.now().year
+    arxiv_id = paper.get_short_id()
+    authors = [getattr(a, 'name', str(a)) for a in (getattr(paper, 'authors', None) or [])[:5]]
+
     manifest = {
+        'arxiv_id': arxiv_id,
         'title': paper.title.strip().replace('\n', ' '),
+        'published_year': published_year,
+        'authors': authors,
         'url': paper.entry_id,
         'primary_category': primary_cat,
         'pages': pages,

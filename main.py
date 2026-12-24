@@ -24,8 +24,23 @@ def main():
     parser.add_argument(
         '--speed',
         type=float,
-        default=1.0,
-        help='Velocidade da narração no Kokoro-82M (padrão: 1.0).',
+        default=1.15,
+        help='Velocidade da narração no Kokoro-82M (padrão: 1.15).',
+    )
+    parser.add_argument(
+        '--bgm',
+        default='auto',
+        help='Música de fundo: "auto" (usa assets/bgm.mp3 ou pad ambiente), caminho de arquivo, ou "none".',
+    )
+    parser.add_argument(
+        '--no-sfx',
+        action='store_true',
+        help='Desativa os efeitos sonoros discretos na entrada de cards.',
+    )
+    parser.add_argument(
+        '--output',
+        default=None,
+        help='Caminho opcional para o MP4 final (padrão: output/<arxiv_id>_<slug>.mp4).',
     )
     parser.add_argument(
         '--no-pause',
@@ -55,8 +70,11 @@ def main():
         from src.build_video import build_final_video
         print('=== 3/3 Gerando narração Kokoro-82M, legendas dinâmicas e vídeo final ===')
         build_final_video(
+            final_video=args.output,
             voice=args.voice,
             speed=args.speed,
+            bgm=args.bgm,
+            enable_sfx=not args.no_sfx,
             cleanup=not args.keep_workspace,
         )
 

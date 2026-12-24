@@ -24,9 +24,9 @@ def synthesize_storyboard(
     full_audio_path='workspace/audio_full.wav',
     model_id=DEFAULT_MODEL,
     voice='am_michael',
-    speed=1.0,
+    speed=1.15,
     lang_code='a',
-    scene_pause_sec=0.25,
+    scene_pause_sec=0.12,
 ):
     """Sintetiza cada cena do storyboard com Kokoro-82M (MLX) e retorna a timeline exata."""
     from mlx_audio.tts.utils import load_model
