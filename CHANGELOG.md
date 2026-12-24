@@ -5,6 +5,21 @@ Each release also has a dedicated architectural document under `docs/`.
 
 ---
 
+## [v3.0.0] — Visual Upgrade, Tech Dark Design System & Fast Render
+
+Detailed doc: [docs/v3.0.0.md](docs/v3.0.0.md)
+
+### Added
+- **Centralized Design System (`src/theme.py`)**: Unified Tech Dark Mode palette, font stacks, and YouTube Shorts safe-zone layout constants.
+- **Progressive Bullet Reveals**: `concept_card` overlays now reveal bullets one by one across the scene, highlighting the active point in white/gold.
+- **Vector Figure Extraction (`src/fetch_paper.py`)**: Detects `Figure N:` captions via PyMuPDF and crops vector TikZ/Matplotlib diagrams at 220 DPI.
+- **Automatic Vertical Shorts Thumbnail**: Generates `output/<arxiv_id>_<slug>_thumb.png` (`1080×1920`) ready for YouTube Shorts cover art.
+
+### Changed
+- **~2.5× Faster Video Rendering**: Replaced full-screen RGBA gradient overlay with compact top/bottom strips and moved page crossfades into a single-pass NumPy background track with page caching.
+
+---
+
 ## [v2.1.0] — Polish, Concept Cards, Studio Audio & CI (PR #1)
 
 Detailed doc: [docs/v2.1.0.md](docs/v2.1.0.md)

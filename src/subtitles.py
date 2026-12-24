@@ -1,29 +1,14 @@
-import os
 import re
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from moviepy import ImageClip
 
-VIDEO_WIDTH = 1080
-VIDEO_HEIGHT = 1920
-
-BOLD_FONTS = [
-    '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
-    '/System/Library/Fonts/Helvetica.ttc',
-]
-BLACK_FONTS = [
-    '/System/Library/Fonts/Supplemental/Arial Black.ttf',
-    '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
-    '/System/Library/Fonts/Helvetica.ttc',
-]
-
-
-def _load_font(size, heavy=False):
-    candidates = BLACK_FONTS if heavy else BOLD_FONTS
-    for path in candidates:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size=size)
-    return ImageFont.load_default()
+from src.theme import (
+    SUBTITLE_ANCHOR_BOTTOM_Y,
+    VIDEO_HEIGHT,
+    VIDEO_WIDTH,
+    load_font as _load_font,
+)
 
 
 def _normalize(text):
@@ -226,8 +211,10 @@ def build_dynamic_subtitles(
     scene_timeline,
     total_duration,
     srt_path='workspace/subs.srt',
+    return_words=False,
+    use_emphasis_style=False,
 ):
-    """Gera lista de ImageClips de legendas dinâmicas palavra-a-palavra com ênfase."""
+    """Gera lista de ImageClips de legendas dinâmicas palavra-a-palavra (estilo limpo e consistente)."""
     words = transcribe_words(audio_path=audio_path, srt_path=srt_path)
     chunks = _group_words_into_chunks(words)
 
@@ -238,7 +225,7 @@ def build_dynamic_subtitles(
         return []
 
     clips = []
-    anchor_bottom_y = VIDEO_HEIGHT - 270  # zona segura acima da UI do YouTube Shorts
+    anchor_bottom_y = SUBTITLE_ANCHOR_BOTTOM_Y  # zona segura acima da UI do YouTube Shorts
 
     for chunk in chunks:
         c_start = max(0.0, chunk[0]['start'])
@@ -248,7 +235,7 @@ def build_dynamic_subtitles(
 
         chunk_text = ' '.join(w['word'] for w in chunk)
         emphasis_phrases = find_scene_emphasis((c_start + c_end) / 2.0)
-        is_emph = _is_chunk_emphasis(chunk_text, emphasis_phrases)
+        is_emph = use_emphasis_style and _is_chunk_emphasis(chunk_text, emphasis_phrases)
 
         for idx, w in enumerate(chunk):
             w_start = max(c_start, w['start'])
@@ -289,4 +276,6 @@ def build_dynamic_subtitles(
                     .with_position(('center', y_pos))
                 )
 
+    if return_words:
+        return clips, words
     return clips

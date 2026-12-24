@@ -101,6 +101,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 - [v1.0.0 — Initial Working MVP](docs/v1.0.0.md)
 - [v2.0.0 — Local Kokoro-82M TTS, Multimodal Storyboard & Dynamic Subtitles](docs/v2.0.0.md)
 - [v2.1.0 — Production Polish, Concept Cards, Studio Audio & CI](docs/v2.1.0.md)
+- [v3.0.0 — Visual Upgrade, Tech Dark Design System & Fast Render](docs/v3.0.0.md)
 
 ---
 
@@ -110,7 +111,8 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 ├── main.py                    # CLI entrypoint
 ├── requirements.txt           # Python dependencies
 ├── src/
-│   ├── fetch_paper.py         # arXiv downloader, PDF page renderer & figure extractor
+│   ├── theme.py               # Centralized Tech Dark Mode palette, fonts & safe zones
+│   ├── fetch_paper.py         # arXiv downloader, PDF page renderer & raster/vector figure extractor
 │   ├── generate_script.py     # Multimodal Gemini storyboard generator
 │   ├── tts_kokoro.py          # Local Kokoro-82M (MLX) scene-by-scene synthesizer
 │   ├── audio_post.py          # Studio voice EQ/loudnorm, ambient BGM & card SFX mixer
