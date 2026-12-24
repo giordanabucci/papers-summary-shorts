@@ -212,8 +212,9 @@ def build_dynamic_subtitles(
     total_duration,
     srt_path='workspace/subs.srt',
     return_words=False,
+    use_emphasis_style=False,
 ):
-    """Gera lista de ImageClips de legendas dinâmicas palavra-a-palavra com ênfase."""
+    """Gera lista de ImageClips de legendas dinâmicas palavra-a-palavra (estilo limpo e consistente)."""
     words = transcribe_words(audio_path=audio_path, srt_path=srt_path)
     chunks = _group_words_into_chunks(words)
 
@@ -234,7 +235,7 @@ def build_dynamic_subtitles(
 
         chunk_text = ' '.join(w['word'] for w in chunk)
         emphasis_phrases = find_scene_emphasis((c_start + c_end) / 2.0)
-        is_emph = _is_chunk_emphasis(chunk_text, emphasis_phrases)
+        is_emph = use_emphasis_style and _is_chunk_emphasis(chunk_text, emphasis_phrases)
 
         for idx, w in enumerate(chunk):
             w_start = max(c_start, w['start'])

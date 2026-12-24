@@ -58,15 +58,39 @@ def generate_ambient_bgm(duration_sec, sample_rate=24000):
     return pad
 
 
+def generate_swoosh_sfx(sample_rate=24000, duration_sec=0.26):
+    """Gera um efeito sonoro de 'swoosh' cinematográfico para entrada de cards e imagens."""
+    n = max(1, int(round(duration_sec * sample_rate)))
+    rng = np.random.default_rng(42)
+    noise = rng.standard_normal(n).astype(np.float32)
+
+    # Filtro passa-faixa suave via FFT para som de ar/vento limpo (sem chiado agudo)
+    freqs = np.fft.rfftfreq(n, d=1.0 / sample_rate)
+    spec = np.fft.rfft(noise)
+    band = np.exp(-0.5 * ((freqs - 950.0) / 520.0) ** 2)
+    filtered = np.fft.irfft(spec * band, n=n).astype(np.float32)
+
+    t = np.linspace(0.0, duration_sec, n, endpoint=False, dtype=np.float32)
+    # Envelope em sino assimétrico (ataque rápido, cauda suave) + leve sub-sweep
+    env = (np.sin(np.pi * (t / duration_sec) ** 0.75) ** 1.6)
+    sweep_freq = 160.0 + 240.0 * (t / duration_sec)
+    sub = 0.25 * np.sin(2.0 * np.pi * np.cumsum(sweep_freq) / sample_rate) * env
+
+    swoosh = (filtered * env + sub).astype(np.float32)
+    peak = float(np.max(np.abs(swoosh)))
+    if peak > 0:
+        swoosh = swoosh / peak
+    return swoosh
+
+
 def generate_pop_sfx(sample_rate=24000):
-    """Gera um efeito sonoro curto e suave (pop/bloop) para entrada de cards."""
-    dur = 0.11
+    """Gera um efeito sonoro curto e suave (tick/pop) para revelação de bullets."""
+    dur = 0.085
     n = int(round(dur * sample_rate))
     t = np.linspace(0.0, dur, n, endpoint=False, dtype=np.float32)
-    # Sweep suave de 260 Hz -> 520 Hz com envelope exponencial
-    freq = 260.0 + 260.0 * (t / dur)
+    freq = 340.0 + 260.0 * (t / dur)
     phase = 2.0 * np.pi * np.cumsum(freq) / sample_rate
-    env = np.sin(np.pi * t / dur) * np.exp(-t * 18.0)
+    env = np.sin(np.pi * t / dur) * np.exp(-t * 22.0)
     sfx = (np.sin(phase) * env).astype(np.float32)
     peak = float(np.max(np.abs(sfx)))
     if peak > 0:
@@ -114,12 +138,16 @@ def mix_final_audio(
     voice_wav,
     out_wav='workspace/audio_mixed.wav',
     overlay_times=None,
+    bullet_times=None,
+    transition_times=None,
     bgm_option='auto',
     bgm_db=-24.0,
-    sfx_db=-19.0,
+    swoosh_db=-14.5,
+    bullet_sfx_db=-20.0,
+    transition_sfx_db=-21.0,
     enable_sfx=True,
 ):
-    """Aplica tratamento de estúdio na voz e mixa BGM sutil + SFX na entrada de cards."""
+    """Aplica tratamento de estúdio na voz e mixa BGM sutil + swooshes nos cards/transições + pops nos bullets."""
     polished_wav = os.path.join(os.path.dirname(out_wav) or '.', 'audio_polished.wav')
     polish_voice_audio(voice_wav, polished_wav)
 
@@ -147,15 +175,24 @@ def mix_final_audio(
         bgm_gain = 10.0 ** (bgm_db / 20.0)
         mixed += bgm_arr * bgm_gain
 
-    # 2. SFX discreto na entrada de cards
-    if enable_sfx and overlay_times:
-        sfx = generate_pop_sfx(sample_rate=sr)
-        sfx_gain = 10.0 ** (sfx_db / 20.0)
-        for t_sec in overlay_times:
+    def _stamp_sfx(sfx_arr, times, gain_db):
+        if not times:
+            return
+        gain = 10.0 ** (gain_db / 20.0)
+        for t_sec in times:
             start_idx = int(round(max(0.0, t_sec) * sr))
-            end_idx = min(n_samples, start_idx + len(sfx))
+            end_idx = min(n_samples, start_idx + len(sfx_arr))
             if end_idx > start_idx:
-                mixed[start_idx:end_idx] += sfx[:end_idx - start_idx] * sfx_gain
+                mixed[start_idx:end_idx] += sfx_arr[:end_idx - start_idx] * gain
+
+    # 2. SFX: swoosh na entrada de cards/imagens, swoosh leve em transições de cena e pop nos bullets
+    if enable_sfx:
+        if overlay_times:
+            _stamp_sfx(generate_swoosh_sfx(sample_rate=sr, duration_sec=0.26), overlay_times, swoosh_db)
+        if transition_times:
+            _stamp_sfx(generate_swoosh_sfx(sample_rate=sr, duration_sec=0.22), transition_times, transition_sfx_db)
+        if bullet_times:
+            _stamp_sfx(generate_pop_sfx(sample_rate=sr), bullet_times, bullet_sfx_db)
 
     # Limiter suave para evitar qualquer clipping
     peak = float(np.max(np.abs(mixed)))

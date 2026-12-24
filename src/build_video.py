@@ -761,6 +761,8 @@ def build_final_video(
     scene_bg_specs = []
     overlay_clips = []
     overlay_entry_times = []
+    bullet_reveal_times = []
+    transition_times = []
     scenes_by_id = {s['id']: s for s in storyboard['scenes']}
 
     for idx, entry in enumerate(scene_timeline):
@@ -775,6 +777,8 @@ def build_final_video(
             'end': max(seg_start + 0.2, seg_end),
             'direction_idx': idx,
         })
+        if idx > 0:
+            transition_times.append(max(0.0, seg_start - 0.15))
 
         ov = scene.get('overlay') or {'type': 'none'}
         ov_type = ov.get('type', 'none')
@@ -795,19 +799,23 @@ def build_final_video(
                 w for w in transcribed_words
                 if entry['start'] - 0.15 <= w['start'] <= entry['end'] + 0.15
             ]
+            rev_times = _compute_bullet_reveal_times(ov['bullets'][:3], seg_start, ov_dur, scene_words=scene_words)
             prog_clips = _make_progressive_concept_clips(
                 ov['title'], ov['bullets'], seg_start, ov_dur, scene_words=scene_words
             )
             overlay_clips.extend(prog_clips)
             overlay_entry_times.append(seg_start)
+            bullet_reveal_times.extend(rev_times[1:])
 
     bg_track = _make_background_track(scene_bg_specs, total_duration=total_duration, crossfade_sec=0.25)
 
-    # 4. Pós-processamento de áudio (estúdio -14 LUFS + BGM sutil + SFX nos cards)
+    # 4. Pós-processamento de áudio (estúdio -14 LUFS + BGM sutil + swooshes nos cards/transições + pops nos bullets)
     mixed_audio_path = mix_final_audio(
         voice_wav=raw_audio_path,
         out_wav='workspace/audio_mixed.wav',
         overlay_times=overlay_entry_times,
+        bullet_times=bullet_reveal_times,
+        transition_times=transition_times,
         bgm_option=bgm,
         enable_sfx=enable_sfx,
     )

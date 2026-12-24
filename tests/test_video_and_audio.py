@@ -4,7 +4,12 @@ import pymupdf
 import soundfile as sf
 from PIL import Image
 
-from src.audio_post import generate_ambient_bgm, generate_pop_sfx, mix_final_audio
+from src.audio_post import (
+    generate_ambient_bgm,
+    generate_pop_sfx,
+    generate_swoosh_sfx,
+    mix_final_audio,
+)
 from src.build_video import (
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
@@ -174,14 +179,17 @@ def test_audio_post_and_output_metadata(tmp_path):
     sf.write(voice_path, 0.3 * np.sin(2 * np.pi * 220 * t), sr)
 
     bgm = generate_ambient_bgm(2.0, sample_rate=sr)
+    swoosh = generate_swoosh_sfx(sample_rate=sr)
     sfx = generate_pop_sfx(sample_rate=sr)
     assert len(bgm) == sr * 2
-    assert len(sfx) > 0
+    assert len(swoosh) > 0 and len(sfx) > 0
 
     mixed = mix_final_audio(
         str(voice_path),
         out_wav=str(out_wav),
         overlay_times=[0.5, 1.2],
+        bullet_times=[0.8, 1.5],
+        transition_times=[1.0],
         bgm_option='auto',
         enable_sfx=True,
     )
