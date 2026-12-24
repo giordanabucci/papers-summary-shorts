@@ -75,7 +75,9 @@ python main.py --step video --bgm auto
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--step` | `all` | Stage to run: `all`, `fetch`, `script`, or `video` |
+| `--step` | `all` | Stage to run: `all`, `fetch`, `script`, `verify`, or `video` |
+| `--skip-factcheck` | `false` | Skip automatic fact-checking during `--step all` |
+| `--strict-factcheck` | `false` | Abort if unverified numeric claims remain after auto-correction |
 | `--query` | `cat:cs.LG OR cat:cs.AI` | arXiv search query |
 | `--voice` | `am_michael` | Kokoro-82M voice ID (e.g., `am_michael`, `am_fenrir`, `af_heart`) |
 | `--speed` | `1.22` | Narration speaking speed |
@@ -103,6 +105,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 - [v2.1.0 — Production Polish, Concept Cards, Studio Audio & CI](docs/v2.1.0.md)
 - [v3.0.0 — Visual Upgrade, Tech Dark Design System & Fast Render](docs/v3.0.0.md)
 - [v3.1.0 — Visual Finishing Touches (Count-Up Stats, Section Tags & Outro Card)](docs/v3.1.0.md)
+- [v4.0.0 — Two-Layer Scientific Fact-Checking & Auto-Correction](docs/v4.0.0.md)
 
 ---
 
@@ -115,6 +118,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 │   ├── theme.py               # Centralized Tech Dark Mode palette, fonts & safe zones
 │   ├── fetch_paper.py         # arXiv downloader, PDF page renderer & raster/vector figure extractor
 │   ├── generate_script.py     # Multimodal Gemini storyboard generator
+│   ├── fact_check.py          # Two-layer numeric grounding + LLM auditor & auto-fixer
 │   ├── tts_kokoro.py          # Local Kokoro-82M (MLX) scene-by-scene synthesizer
 │   ├── audio_post.py          # Studio voice EQ/loudnorm, ambient BGM & card SFX mixer
 │   ├── subtitles.py           # Word-level mlx-whisper & emphasis subtitle renderer
