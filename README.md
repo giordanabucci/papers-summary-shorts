@@ -94,6 +94,16 @@ pytest -v
 
 ---
 
+## Version History & Documentation
+
+See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's architecture and evolution:
+
+- [v1.0.0 — Initial Working MVP](docs/v1.0.0.md)
+- [v2.0.0 — Local Kokoro-82M TTS, Multimodal Storyboard & Dynamic Subtitles](docs/v2.0.0.md)
+- [v2.1.0 — Production Polish, Concept Cards, Studio Audio & CI](docs/v2.1.0.md)
+
+---
+
 ## Project Structure
 
 ```text
