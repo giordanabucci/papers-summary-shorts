@@ -3,27 +3,62 @@ import argparse
 
 def main():
     parser = argparse.ArgumentParser(
-        description='MVP gerador de Shorts a partir de papers de Ciência da Computação (arXiv).'
+        description='Gerador de YouTube Shorts técnicos a partir de papers do arXiv (v2).'
     )
-    parser.add_argument('--step', choices=['all', 'fetch', 'script', 'video'], default='all')
-    parser.add_argument('--query', default='cat:cs.LG OR cat:cs.AI')
-    parser.add_argument('--no-pause', action='store_true')
-    parser.add_argument('--keep-workspace', action='store_true')
+    parser.add_argument(
+        '--step',
+        choices=['all', 'fetch', 'script', 'video'],
+        default='all',
+        help='Etapa a executar (padrão: all).',
+    )
+    parser.add_argument(
+        '--query',
+        default='cat:cs.LG OR cat:cs.AI',
+        help='Consulta no arXiv (padrão: "cat:cs.LG OR cat:cs.AI").',
+    )
+    parser.add_argument(
+        '--voice',
+        default='am_michael',
+        help='Voz do Kokoro-82M (padrão: am_michael; ex.: am_fenrir, am_adam, af_heart).',
+    )
+    parser.add_argument(
+        '--speed',
+        type=float,
+        default=1.0,
+        help='Velocidade da narração no Kokoro-82M (padrão: 1.0).',
+    )
+    parser.add_argument(
+        '--no-pause',
+        action='store_true',
+        help='Não pausa para revisão manual do storyboard antes de gerar o vídeo.',
+    )
+    parser.add_argument(
+        '--keep-workspace',
+        action='store_true',
+        help='Mantém os arquivos temporários em workspace/ após gerar o vídeo.',
+    )
     args = parser.parse_args()
 
     if args.step in ('all', 'fetch'):
         from src.fetch_paper import fetch_latest_paper
+        print('=== 1/3 Baixando artigo, páginas e figuras do arXiv ===')
         fetch_latest_paper(query=args.query)
 
     if args.step in ('all', 'script'):
         from src.generate_script import generate_script
+        print('=== 2/3 Gerando storyboard multimodal com Gemini ===')
         generate_script()
         if args.step == 'all' and not args.no_pause:
-            input('\nRevise workspace/script.txt e pressione Enter para gerar o vídeo...')
+            input('\nRevise workspace/storyboard.json e pressione Enter para gerar o vídeo...')
 
     if args.step in ('all', 'video'):
         from src.build_video import build_final_video
-        build_final_video(cleanup=not args.keep_workspace)
+        print('=== 3/3 Gerando narração Kokoro-82M, legendas dinâmicas e vídeo final ===')
+        build_final_video(
+            voice=args.voice,
+            speed=args.speed,
+            cleanup=not args.keep_workspace,
+        )
 
 
 if __name__ == '__main__':

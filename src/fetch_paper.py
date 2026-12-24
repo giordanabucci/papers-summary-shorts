@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import arxiv
@@ -5,13 +6,16 @@ import pymupdf
 import requests
 
 os.makedirs('workspace/images', exist_ok=True)
+os.makedirs('workspace/pages', exist_ok=True)
 os.makedirs('output', exist_ok=True)
 
 
 def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
-    if os.path.exists('workspace/images'):
-        shutil.rmtree('workspace/images')
-    os.makedirs('workspace/images', exist_ok=True)
+    # Limpa assets anteriores para não misturar papers
+    for folder in ('workspace/images', 'workspace/pages'):
+        if os.path.exists(folder):
+            shutil.rmtree(folder)
+        os.makedirs(folder, exist_ok=True)
     os.makedirs('output', exist_ok=True)
 
     client = arxiv.Client()
@@ -31,38 +35,73 @@ def fetch_latest_paper(query='cat:cs.LG OR cat:cs.AI', max_results=1):
 
     doc = pymupdf.open(pdf_path)
     full_text = ''
-    img_count = 0
+    pages = []
+    figures = []
+    seen_xrefs = set()
 
-    for page_num in range(min(12, len(doc))):
+    max_text_pages = min(16, len(doc))
+    max_render_pages = min(10, len(doc))
+
+    for page_num in range(max_text_pages):
         page = doc[page_num]
-        full_text += page.get_text('text') + '\n'
+        full_text += f'\n--- PAGE {page_num} ---\n' + page.get_text('text') + '\n'
 
+        # Renderiza páginas do PDF para camada de fundo deslizante
+        if page_num < max_render_pages:
+            pix = page.get_pixmap(dpi=150)
+            page_path = f'workspace/pages/page_{page_num:02d}.png'
+            pix.save(page_path)
+            pages.append(page_path)
+
+        # Extrai figuras raster válidas (até 8, sem duplicar xref)
         for img in page.get_images(full=True):
             xref = img[0]
+            if xref in seen_xrefs or len(figures) >= 8:
+                continue
+            seen_xrefs.add(xref)
             base_image = doc.extract_image(xref)
-            if base_image['width'] > 400 and base_image['height'] > 250 and img_count < 4:
+            w, h = base_image['width'], base_image['height']
+            if w >= 350 and h >= 200:
                 img_ext = base_image['ext']
-                img_path = f'workspace/images/fig_{img_count}.{img_ext}'
+                fig_idx = len(figures)
+                img_path = f'workspace/images/fig_{fig_idx}.{img_ext}'
                 with open(img_path, 'wb') as f:
                     f.write(base_image['image'])
-                img_count += 1
-
-    if img_count == 0:
-        for page_num in range(min(4, len(doc))):
-            pix = doc[page_num].get_pixmap(dpi=150)
-            img_path = f'workspace/images/page_{page_num}.png'
-            pix.save(img_path)
-            img_count += 1
+                figures.append({
+                    'index': fig_idx,
+                    'path': img_path,
+                    'page': page_num,
+                    'width': w,
+                    'height': h,
+                })
 
     doc.close()
 
-    with open('workspace/paper_meta.txt', 'w', encoding='utf-8') as f:
-        f.write(f'TITLE: {paper.title}\nURL: {paper.entry_id}\n\n{full_text}')
+    primary_cat = getattr(paper, 'primary_category', None) or 'cs.AI'
+    manifest = {
+        'title': paper.title.strip().replace('\n', ' '),
+        'url': paper.entry_id,
+        'primary_category': primary_cat,
+        'pages': pages,
+        'figures': figures,
+    }
 
-    print(f'Artigo baixado: {paper.title}')
-    print(f'Figuras extraídas: {img_count}')
-    return {'title': paper.title, 'url': paper.entry_id, 'images': img_count}
+    with open('workspace/assets_manifest.json', 'w', encoding='utf-8') as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
+
+    with open('workspace/paper_meta.txt', 'w', encoding='utf-8') as f:
+        f.write(
+            f"TITLE: {manifest['title']}\n"
+            f"CATEGORY: {primary_cat}\n"
+            f"URL: {paper.entry_id}\n\n"
+            f"{full_text}"
+        )
+
+    print(f"Artigo baixado: {manifest['title']}")
+    print(f"Páginas renderizadas: {len(pages)} | Figuras extraídas: {len(figures)}")
+    return manifest
 
 
 if __name__ == '__main__':
     fetch_latest_paper()
+

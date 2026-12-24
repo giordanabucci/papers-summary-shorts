@@ -3,5 +3,12 @@ pymupdf
 google-genai
 python-dotenv
 mlx-whisper
+mlx-audio
+misaki
+spacy==3.8.21
+num2words
+phonemizer
+soundfile
 moviepy
 pillow
+
