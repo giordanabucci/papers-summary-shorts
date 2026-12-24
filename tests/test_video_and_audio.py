@@ -15,16 +15,19 @@ from src.build_video import (
     VIDEO_WIDTH,
     _build_output_paths,
     _compute_bullet_reveal_times,
+    _make_animated_stat_clips,
     _make_background_track,
     _make_progress_bar_clip,
     _make_progressive_concept_clips,
     _make_scrolling_page_clip,
+    _parse_countup_stat,
     _render_and_save_thumbnail,
     _render_bottom_gradient,
     _render_concept_card,
     _render_edge_gradients,
     _render_figure_card,
     _render_header_overlay,
+    _render_outro_card,
     _render_stat_card,
     _render_top_gradient,
     _write_post_metadata,
@@ -57,8 +60,18 @@ def test_cards_progressive_bullets_and_background_track(tmp_path):
     fig_card = _render_figure_card(str(fig_path), caption='Model comparison')
     assert fig_card.ndim == 3 and fig_card.shape[2] == 4
 
-    stat_card = _render_stat_card('+67.5%', 'Max 20-DE Correlation Gain')
+    stat_card = _render_stat_card('+67.5%', 'Max 20-DE Correlation Gain', role='result')
     assert stat_card.ndim == 3 and stat_card.shape[2] == 4
+
+    assert _parse_countup_stat('+67.5%') == ('+', 67.5, 1, '%')
+    assert _parse_countup_stat('30/30') == ('', 30.0, 0, '/30')
+    stat_clips = _make_animated_stat_clips('+67.5%', 'Gain', start=5.0, duration=4.0, role='result')
+    assert len(stat_clips) == 13  # 12 count-up steps + 1 hold clip
+    for c in stat_clips:
+        c.close()
+
+    outro = _render_outro_card('Test Paper', 2026, closing_line='Will busy agents reshape AI safety?')
+    assert outro.ndim == 3 and outro.shape[2] == 4
 
     bullets = ['Sparse graph support', 'Noisy semantic priors', 'Adaptive evidence gate']
     stage1 = _render_concept_card('Core Bottleneck', bullets, visible_count=1)

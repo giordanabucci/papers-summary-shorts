@@ -5,6 +5,17 @@ Each release also has a dedicated architectural document under `docs/`.
 
 ---
 
+## [v3.1.0] — Visual Finishing Touches (Count-Up Stats, Section Tags & Outro Card)
+
+Detailed doc: [docs/v3.1.0.md](docs/v3.1.0.md)
+
+### Added
+- **Count-Up Animation on `stat_callout`**: Smoothly animates numeric metrics (`0 -> target` in `0.48s`) on entry.
+- **Narrative Section Pill Tags**: Displays contextual stage labels (`PROBLEM`, `THE GAP`, `METHOD`, `RESULTS`, `LIMITATION`) on figure, stat, and concept cards.
+- **Automatic Outro Card**: Renders a *Tech Dark Mode* closing card on the final `takeaway` scene with the closing reflection and arXiv link CTA.
+
+---
+
 ## [v3.0.0] — Visual Upgrade, Tech Dark Design System & Fast Render
 
 Detailed doc: [docs/v3.0.0.md](docs/v3.0.0.md)
