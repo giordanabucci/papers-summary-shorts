@@ -1057,14 +1057,25 @@ def build_final_video(
     _write_post_metadata(out_post, storyboard, manifest)
     _render_and_save_thumbnail(out_thumb, storyboard, manifest)
 
+    # Exporta o relatório de fact-checking em Markdown se existir
+    report_path = 'workspace/fact_check_report.json'
+    out_fc = None
+    if os.path.exists(report_path):
+        from src.fact_check import export_factcheck_markdown
+        base_out, _ = os.path.splitext(out_mp4)
+        out_fc = f'{base_out}_factcheck.md'
+        export_factcheck_markdown(report_path, out_fc)
+
     if cleanup:
         shutil.rmtree('workspace', ignore_errors=True)
         os.makedirs('workspace/images', exist_ok=True)
         os.makedirs('workspace/pages', exist_ok=True)
 
-    print(f'Vídeo v3.0 pronto em: {out_mp4} ({total_duration:.1f}s)')
+    print(f'Vídeo v4.0 pronto em: {out_mp4} ({total_duration:.1f}s)')
     print(f'Thumbnail Shorts salva em: {out_thumb}')
     print(f'Metadados para postagem salvos em: {out_post}')
+    if out_fc:
+        print(f'Relatório de fact-checking salvo em: {out_fc}')
     return out_mp4
 
 

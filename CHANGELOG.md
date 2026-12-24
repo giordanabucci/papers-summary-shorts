@@ -5,6 +5,20 @@ Each release also has a dedicated architectural document under `docs/`.
 
 ---
 
+## [v4.0.0] — Two-Layer Scientific Fact-Checking & Auto-Correction
+
+Detailed doc: [docs/v4.0.0.md](docs/v4.0.0.md)
+
+### Added
+- **Two-Layer Fact-Checking (`src/fact_check.py`)**:
+  - **Layer 1 (Deterministic)**: Extracts percentages, ratios, multipliers, and decimals from narration and overlays and verifies them against page-indexed PDF text.
+  - **Layer 2 (LLM Auditor + Auto-Fix)**: Audits every scene at `temperature=0.1`, collects verbatim evidence quotes + page numbers, and automatically corrects exaggerated/inaccurate scenes.
+- **Audit Report Export**: Saves `output/<arxiv_id>_<slug>_factcheck.md` alongside the video, thumbnail, and post metadata.
+- **CLI Controls**: Added `--step verify`, `--skip-factcheck`, and `--strict-factcheck` flags in `main.py`.
+- **Unit Tests**: Added `tests/test_fact_check.py` covering numeric extraction, grounding, auto-fix application, and Markdown export.
+
+---
+
 ## [v3.1.0] — Visual Finishing Touches (Count-Up Stats, Section Tags & Outro Card)
 
 Detailed doc: [docs/v3.1.0.md](docs/v3.1.0.md)
