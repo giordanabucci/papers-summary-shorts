@@ -222,3 +222,23 @@ class HistoryDB:
                 (limit,),
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def get_status_counts(self):
+        with self._connect() as conn:
+            rows = conn.execute(
+                'SELECT status, COUNT(*) AS cnt FROM papers GROUP BY status'
+            ).fetchall()
+            return {r['status']: r['cnt'] for r in rows}
+
+    def get_next_ready_paper(self):
+        """Retorna o vídeo pronto mais antigo da fila (FIFO) para publicação."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT * FROM papers
+                WHERE status = 'ready' AND output_video IS NOT NULL
+                ORDER BY id ASC
+                LIMIT 1
+                """
+            ).fetchone()
+            return dict(row) if row else None

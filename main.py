@@ -38,6 +38,27 @@ def main():
         help='Exibe o histórico de papers registrados no SQLite e sai.',
     )
     parser.add_argument(
+        '--buffer-status',
+        action='store_true',
+        help='Exibe o status da fila/buffer de vídeos prontos e configuração de escala.',
+    )
+    parser.add_argument(
+        '--fill-buffer',
+        action='store_true',
+        help='Preenche o buffer em output/ready_queue/ até o alvo configurado em config/pipeline.json (com retry).',
+    )
+    parser.add_argument(
+        '--max-videos',
+        type=int,
+        default=None,
+        help='Limita quantos vídeos gerar nesta execução de --fill-buffer.',
+    )
+    parser.add_argument(
+        '--dry-run',
+        action='store_true',
+        help='Simula --fill-buffer mostrando qual paper seria selecionado sem gerar vídeo.',
+    )
+    parser.add_argument(
         '--voice',
         default='am_michael',
         help='Voz do Kokoro-82M (padrão: am_michael; ex.: am_fenrir, am_adam, af_heart).',
@@ -84,6 +105,20 @@ def main():
         help='Mantém os arquivos temporários em workspace/ após gerar o vídeo.',
     )
     args = parser.parse_args()
+
+    if args.buffer_status:
+        from src.orchestrator import print_buffer_status
+        print_buffer_status()
+        return
+
+    if args.fill_buffer:
+        from src.orchestrator import fill_buffer
+        res = fill_buffer(max_to_generate=args.max_videos, dry_run=args.dry_run)
+        print(
+            f"Buffer concluído: {res['ready_before']} -> {res['ready_after']}/{res['buffer_target']} "
+            f"| gerados={len(res['generated'])} | falhas={len(res['failed_slots'])}"
+        )
+        return
 
     if args.history:
         from src.history_db import HistoryDB

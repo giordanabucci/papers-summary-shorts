@@ -5,6 +5,19 @@ Each release also has a dedicated architectural document under `docs/`.
 
 ---
 
+## [v5.1.0] — Continuous Orchestrator, Video Buffer, Retry & macOS Scheduler
+
+Detailed doc: [docs/v5.1.0.md](docs/v5.1.0.md)
+
+### Added
+- **Pipeline Scale Config (`config/pipeline.json`)**: Centralized configuration for `daily_target` (1/day → 3/day), `buffer_target`, `max_retries_per_slot`, `track_rotation`, and `schedule_hours`.
+- **Resilient Buffer Orchestrator (`src/orchestrator.py`)**: Maintains ready-to-publish videos in `output/ready_queue/`, verifies external drive mount, and retries with automatic candidate fallback on failure.
+- **CLI Commands (`main.py`)**: Added `--buffer-status`, `--fill-buffer`, `--max-videos`, and `--dry-run`.
+- **macOS `launchd` Scheduler (`scripts/`)**: Added `scripts/run_scheduled.sh` and `scripts/com.papersshorts.runner.plist` template with logging to `logs/scheduler.log`.
+- **Unit Tests**: Added `tests/test_orchestrator.py` covering buffer skip, flaky candidate retry, max retries, and mount verification.
+
+---
+
 ## [v5.0.0] — Multi-Track AI/ML Curation & SQLite Deduplication
 
 Detailed doc: [docs/v5.0.0.md](docs/v5.0.0.md)
