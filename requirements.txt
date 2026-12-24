@@ -1,0 +1,7 @@
+arxiv
+pymupdf
+google-genai
+python-dotenv
+mlx-whisper
+moviepy
+pillow

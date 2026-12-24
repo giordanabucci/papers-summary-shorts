@@ -1,0 +1,27 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Python virtualenvs & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Model caches (stored on external drive)
+.cache/
+
+# Generated workspaces & media outputs
+workspace/
+output/
+*.mp4
+*.mov
+*.wav
+*.aiff
+*.srt
+
+# macOS metadata
+.DS_Store
+._*
