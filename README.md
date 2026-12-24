@@ -76,6 +76,10 @@ python main.py --step video --bgm auto
 | Flag | Default | Description |
 | :--- | :--- | :--- |
 | `--step` | `all` | Stage to run: `all`, `fetch`, `script`, `verify`, or `video` |
+| `--track` | `auto` | AI/ML curation track: `auto`, `daily_hot`, `recent_5y`, or `classic_impact` |
+| `--arxiv` | `None` | Specific arXiv ID or URL (overrides `--track`) |
+| `--pdf` | `None` | Local PDF file path (overrides `--track`) |
+| `--history` | `false` | Print recorded papers from SQLite history and exit |
 | `--skip-factcheck` | `false` | Skip automatic fact-checking during `--step all` |
 | `--strict-factcheck` | `false` | Abort if unverified numeric claims remain after auto-correction |
 | `--query` | `cat:cs.LG OR cat:cs.AI` | arXiv search query |
@@ -106,6 +110,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 - [v3.0.0 — Visual Upgrade, Tech Dark Design System & Fast Render](docs/v3.0.0.md)
 - [v3.1.0 — Visual Finishing Touches (Count-Up Stats, Section Tags & Outro Card)](docs/v3.1.0.md)
 - [v4.0.0 — Two-Layer Scientific Fact-Checking & Auto-Correction](docs/v4.0.0.md)
+- [v5.0.0 — Multi-Track AI/ML Curation & SQLite Deduplication](docs/v5.0.0.md)
 
 ---
 
@@ -116,7 +121,9 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 ├── requirements.txt           # Python dependencies
 ├── src/
 │   ├── theme.py               # Centralized Tech Dark Mode palette, fonts & safe zones
-│   ├── fetch_paper.py         # arXiv downloader, PDF page renderer & raster/vector figure extractor
+│   ├── history_db.py          # Lightweight SQLite history & strict deduplication
+│   ├── curator.py             # 3-track AI/ML curator (daily_hot, recent_5y, classic_impact)
+│   ├── fetch_paper.py         # arXiv/local PDF downloader, page renderer & figure cropper
 │   ├── generate_script.py     # Multimodal Gemini storyboard generator
 │   ├── fact_check.py          # Two-layer numeric grounding + LLM auditor & auto-fixer
 │   ├── tts_kokoro.py          # Local Kokoro-82M (MLX) scene-by-scene synthesizer

@@ -5,6 +5,21 @@ Each release also has a dedicated architectural document under `docs/`.
 
 ---
 
+## [v5.0.0] — Multi-Track AI/ML Curation & SQLite Deduplication
+
+Detailed doc: [docs/v5.0.0.md](docs/v5.0.0.md)
+
+### Added
+- **Lightweight SQLite History & Deduplication (`src/history_db.py`)**: Stores canonical arXiv IDs (version-agnostic) and normalized titles in `data/papers_history.db` so no paper is ever repeated; automatically rotates curation tracks.
+- **3-Track AI/ML Curator (`src/curator.py`)**:
+  - `daily_hot`: Top daily AI/ML papers via Hugging Face Daily Papers API (with arXiv fallback).
+  - `recent_5y`: High-velocity AI/ML papers from the last 5 years via OpenAlex API (`citations_per_year`).
+  - `classic_impact`: High-impact foundational AI/ML papers via OpenAlex composite `impact_score`.
+- **Flexible Paper Inputs (`src/fetch_paper.py`, `main.py`)**: Added `--track`, `--arxiv <id/url>`, `--pdf <path>`, and `--history` CLI options.
+- **Unit Tests**: Added `tests/test_curation_and_history.py` covering deduplication, track rotation, impact scoring, candidate skipping, and local PDF ingestion.
+
+---
+
 ## [v4.0.0] — Two-Layer Scientific Fact-Checking & Auto-Correction
 
 Detailed doc: [docs/v4.0.0.md](docs/v4.0.0.md)

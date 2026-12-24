@@ -1066,6 +1066,18 @@ def build_final_video(
         out_fc = f'{base_out}_factcheck.md'
         export_factcheck_markdown(report_path, out_fc)
 
+    # Marca o paper como 'ready' no banco de histórico SQLite
+    try:
+        from src.history_db import HistoryDB
+        HistoryDB().update_status(
+            arxiv_id=manifest.get('arxiv_id'),
+            title=manifest.get('title'),
+            status='ready',
+            output_video=out_mp4,
+        )
+    except Exception:
+        pass
+
     if cleanup:
         shutil.rmtree('workspace', ignore_errors=True)
         os.makedirs('workspace/images', exist_ok=True)
