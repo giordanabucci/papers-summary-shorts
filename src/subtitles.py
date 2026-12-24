@@ -1,29 +1,14 @@
-import os
 import re
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from moviepy import ImageClip
 
-VIDEO_WIDTH = 1080
-VIDEO_HEIGHT = 1920
-
-BOLD_FONTS = [
-    '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
-    '/System/Library/Fonts/Helvetica.ttc',
-]
-BLACK_FONTS = [
-    '/System/Library/Fonts/Supplemental/Arial Black.ttf',
-    '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
-    '/System/Library/Fonts/Helvetica.ttc',
-]
-
-
-def _load_font(size, heavy=False):
-    candidates = BLACK_FONTS if heavy else BOLD_FONTS
-    for path in candidates:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size=size)
-    return ImageFont.load_default()
+from src.theme import (
+    SUBTITLE_ANCHOR_BOTTOM_Y,
+    VIDEO_HEIGHT,
+    VIDEO_WIDTH,
+    load_font as _load_font,
+)
 
 
 def _normalize(text):
@@ -238,7 +223,7 @@ def build_dynamic_subtitles(
         return []
 
     clips = []
-    anchor_bottom_y = VIDEO_HEIGHT - 270  # zona segura acima da UI do YouTube Shorts
+    anchor_bottom_y = SUBTITLE_ANCHOR_BOTTOM_Y  # zona segura acima da UI do YouTube Shorts
 
     for chunk in chunks:
         c_start = max(0.0, chunk[0]['start'])
