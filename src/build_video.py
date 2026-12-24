@@ -220,34 +220,72 @@ def _render_edge_gradients():
 
 
 def _render_header_overlay(paper_title, published_year):
-    """Renderiza cabeçalho fixo com badge 'arXiv • <ano>' e o título original do paper."""
-    badge_font = _load_font(26, heavy=True)
-    title_size = 34 if len(paper_title) <= 68 else 30
-    title_font = _load_font(title_size, heavy=False)
+    """Renderiza cabeçalho tech de alto impacto com banner glassmorphism, acento laranja e título bold."""
+    badge_font = _load_font(24, heavy=True)
+    title_size = 38 if len(paper_title) <= 58 else (34 if len(paper_title) <= 85 else 30)
+    title_font = _load_font(title_size, heavy=True)
 
-    canvas = Image.new('RGBA', (VIDEO_WIDTH, 260), (0, 0, 0, 0))
+    card_w = 980
+    pad_x = 38
+    dummy = Image.new('RGBA', (1, 1))
+    ddraw = ImageDraw.Draw(dummy)
+    lines = _wrap_text(ddraw, paper_title, title_font, card_w - pad_x * 2)[:3]
+    line_step = title_size + 11
+    card_h = 84 + len(lines) * line_step + 24
+
+    shadow_pad = 20
+    canvas_h = max(260, card_h + shadow_pad * 2)
+    canvas = Image.new('RGBA', (VIDEO_WIDTH, canvas_h), (0, 0, 0, 0))
+
+    # Sombra projetada suave atrás do banner
+    cx = (VIDEO_WIDTH - card_w) // 2
+    cy = shadow_pad
+    shadow = Image.new('RGBA', (VIDEO_WIDTH, canvas_h), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(shadow)
+    sdraw.rounded_rectangle(
+        [(cx, cy + 8), (cx + card_w, cy + card_h + 8)],
+        radius=26,
+        fill=(0, 0, 0, 175),
+    )
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=14))
+    canvas.alpha_composite(shadow, (0, 0))
+
     draw = ImageDraw.Draw(canvas)
+    # Banner glassmorphism escuro com borda ciano discreta
+    draw.rounded_rectangle(
+        [(cx, cy), (cx + card_w, cy + card_h)],
+        radius=24,
+        fill=(15, 23, 42, 232),
+        outline=(56, 189, 248, 170),
+        width=3,
+    )
+    # Linha luminosa laranja no topo central do banner
+    draw.rounded_rectangle(
+        [(VIDEO_WIDTH // 2 - 110, cy + 2), (VIDEO_WIDTH // 2 + 110, cy + 9)],
+        radius=4,
+        fill=COLOR_ACCENT_GOLD,
+    )
 
-    badge_text = f'arXiv • {published_year}' if published_year else 'arXiv'
-    bw = int(draw.textlength(badge_text, font=badge_font)) + 44
-    bh = 44
+    # Badge ARXIV • <ANO> em laranja vibrante
+    badge_text = f'ARXIV • {published_year}' if published_year else 'ARXIV'
+    bw = int(draw.textlength(badge_text, font=badge_font)) + 40
+    bh = 38
     bx = (VIDEO_WIDTH - bw) // 2
-    by = 10
+    by = cy + 22
     draw.rounded_rectangle(
         [(bx, by), (bx + bw, by + bh)],
-        radius=22,
-        fill=COLOR_BADGE_CYAN,
+        radius=19,
+        fill=COLOR_ACCENT_GOLD,
     )
     draw.text(
-        (bx + 22, by + 7),
+        (bx + 20, by + 5),
         badge_text,
         font=badge_font,
-        fill=COLOR_TEXT_PRIMARY,
+        fill=(15, 23, 42, 255),
     )
 
-    lines = _wrap_text(draw, paper_title, title_font, VIDEO_WIDTH - 120)[:3]
-    ty = by + bh + 16
-    line_step = title_size + 10
+    # Título em fonte heavy branca com alta nitidez
+    ty = by + bh + 18
     for line in lines:
         lw = int(draw.textlength(line, font=title_font))
         tx = (VIDEO_WIDTH - lw) // 2
@@ -255,8 +293,8 @@ def _render_header_overlay(paper_title, published_year):
             (tx, ty),
             line,
             font=title_font,
-            fill=COLOR_TEXT_PRIMARY,
-            stroke_width=3,
+            fill=(255, 255, 255, 255),
+            stroke_width=2,
             stroke_fill=COLOR_STROKE,
         )
         ty += line_step
@@ -632,33 +670,13 @@ def _render_and_save_thumbnail(thumb_path, storyboard, manifest):
     canvas.alpha_composite(top_grad, (0, 0))
     canvas.alpha_composite(bot_grad, (0, VIDEO_HEIGHT - bot_grad.height))
 
-    # Badge arXiv • ano + Título grande no topo
-    draw = ImageDraw.Draw(canvas)
+    # Reutiliza o mesmo banner tech de alto impacto no topo da thumbnail
     year = manifest.get('published_year', storyboard.get('published_year', ''))
-    badge_text = f'arXiv • {year}' if year else 'arXiv'
-    badge_font = _load_font(34, heavy=True)
-    bw = int(draw.textlength(badge_text, font=badge_font)) + 56
-    bh = 58
-    bx = (VIDEO_WIDTH - bw) // 2
-    by = 130
-    draw.rounded_rectangle([(bx, by), (bx + bw, by + bh)], radius=29, fill=COLOR_BADGE_CYAN)
-    draw.text((bx + 28, by + 10), badge_text, font=badge_font, fill=COLOR_TEXT_PRIMARY)
-
     title = manifest.get('title', storyboard.get('paper_title', 'Research Paper'))
-    title_font = _load_font(52 if len(title) <= 65 else 44, heavy=True)
-    lines = _wrap_text(draw, title, title_font, VIDEO_WIDTH - 110)[:3]
-    ty = by + bh + 34
-    for line in lines:
-        lw = int(draw.textlength(line, font=title_font))
-        draw.text(
-            ((VIDEO_WIDTH - lw) // 2, ty),
-            line,
-            font=title_font,
-            fill=COLOR_TEXT_PRIMARY,
-            stroke_width=4,
-            stroke_fill=COLOR_STROKE,
-        )
-        ty += 62
+    header_img = Image.fromarray(_render_header_overlay(title, year))
+    canvas.alpha_composite(header_img, (0, 95))
+    ty = 95 + header_img.height
+    draw = ImageDraw.Draw(canvas)
 
     # Escolhe a melhor figura usada no storyboard (ou primeira disponível)
     figures = {fig['index']: fig['path'] for fig in manifest.get('figures', [])}

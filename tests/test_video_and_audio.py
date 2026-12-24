@@ -37,7 +37,7 @@ def test_header_and_gradients_dimensions():
         'When Should Gene Semantics Correct Graph-Based Perturbation Predictions?',
         2026,
     )
-    assert header.shape == (260, VIDEO_WIDTH, 4)
+    assert header.shape[1] == VIDEO_WIDTH and header.shape[2] == 4 and header.shape[0] >= 240
 
     top = _render_top_gradient(380)
     bot = _render_bottom_gradient(440)
