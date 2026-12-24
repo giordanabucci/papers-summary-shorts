@@ -61,7 +61,7 @@ cp .env.example .env
 python main.py
 
 # Hands-free run with custom voice & speed
-python main.py --no-pause --voice am_michael --speed 1.15
+python main.py --no-pause --voice am_michael --speed 1.22
 
 # Run individual stages
 python main.py --step fetch --query "cat:cs.LG OR cat:cs.AI"
@@ -78,7 +78,7 @@ python main.py --step video --bgm auto
 | `--step` | `all` | Stage to run: `all`, `fetch`, `script`, or `video` |
 | `--query` | `cat:cs.LG OR cat:cs.AI` | arXiv search query |
 | `--voice` | `am_michael` | Kokoro-82M voice ID (e.g., `am_michael`, `am_fenrir`, `af_heart`) |
-| `--speed` | `1.15` | Narration speaking speed |
+| `--speed` | `1.22` | Narration speaking speed |
 | `--bgm` | `auto` | Background music: `auto` (`assets/bgm.mp3` or generated ambient pad), path to audio file, or `none` |
 | `--no-sfx` | `false` | Disable subtle card-entry sound effects |
 | `--no-pause` | `false` | Skip manual storyboard review pause |

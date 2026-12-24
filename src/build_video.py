@@ -437,7 +437,7 @@ def build_final_video(
     manifest_path='workspace/assets_manifest.json',
     final_video=None,
     voice='am_michael',
-    speed=1.15,
+    speed=1.22,
     bgm='auto',
     enable_sfx=True,
     cleanup=True,

@@ -19,7 +19,7 @@ Detailed doc: [docs/v2.1.0.md](docs/v2.1.0.md)
 - **Automated Testing & CI**: Offline `pytest` unit test suite (`tests/`), `pytest.ini`, and GitHub Actions CI workflow (`.github/workflows/ci.yml`).
 
 ### Changed
-- **Faster Pacing**: Increased default Kokoro-82M speaking speed from `1.0x` to `1.15x`, shortened inter-scene pauses from `0.25s` to `0.12s`, and expanded storyboard target to 9–12 scenes (310–380 words) with an energetic, conversational tone.
+- **Faster Pacing**: Increased default Kokoro-82M speaking speed from `1.0x` to `1.22x`, tuned inter-scene pauses to `0.16s` (preserving natural breath between sentences), and expanded storyboard target to 9–12 scenes (310–380 words) with an energetic, conversational tone.
 - **Faithful Paper Header**: Replaced category badge and LLM summary title with `arXiv • <year>` and the original paper title.
 - **Safer arXiv Fetching**: Reduced `arxiv.Client` page size to `5` with retry backoff and moved workspace cleanup to happen *after* successful PDF download.
 

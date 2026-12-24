@@ -24,8 +24,8 @@ def main():
     parser.add_argument(
         '--speed',
         type=float,
-        default=1.15,
-        help='Velocidade da narração no Kokoro-82M (padrão: 1.15).',
+        default=1.22,
+        help='Velocidade da narração no Kokoro-82M (padrão: 1.22).',
     )
     parser.add_argument(
         '--bgm',
