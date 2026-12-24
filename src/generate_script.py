@@ -141,7 +141,10 @@ def generate_script(
     with open(meta_path, 'r', encoding='utf-8') as f:
         paper_content = f.read()[:30_000]
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(api_version='v1beta'),
+    )
     fig_thumbs = _load_figure_thumbnails(manifest.get('figures', []))
 
     num_pages = len(manifest.get('pages', []))
