@@ -1,0 +1,21 @@
+{
+  "daily_target": 1,
+  "buffer_target": 2,
+  "max_retries_per_slot": 3,
+  "track_rotation": [
+    "daily_hot",
+    "recent_5y",
+    "classic_impact"
+  ],
+  "schedule_hours": [
+    "09:00"
+  ],
+  "voice": "am_michael",
+  "speed": 1.22,
+  "bgm": "auto",
+  "enable_sfx": true,
+  "strict_factcheck": false,
+  "ready_queue_dir": "output/ready_queue",
+  "published_dir": "output/published",
+  "required_mount": "/Volumes/Grogu-256"
+}

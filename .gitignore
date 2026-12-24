@@ -13,8 +13,9 @@ __pycache__/
 # Model caches (stored on external drive)
 .cache/
 
-# Generated workspaces, local DB & media outputs
+# Generated workspaces, local DB, logs & media outputs
 data/
+logs/
 workspace/
 output/
 *.mp4

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.papersshorts.runner</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>/Volumes/Grogu-256/projects/papers-summary-shorts/scripts/run_scheduled.sh</string>
+    </array>
+
+    <!-- Dispara 1x/dia às 09:00 (para 3x/dia, adicione outros blocos Hour=14 e Hour=19) -->
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict>
+            <key>Hour</key>
+            <integer>9</integer>
+            <key>Minute</key>
+            <integer>0</integer>
+        </dict>
+    </array>
+
+    <key>StandardOutPath</key>
+    <string>/Volumes/Grogu-256/projects/papers-summary-shorts/logs/launchd_stdout.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Volumes/Grogu-256/projects/papers-summary-shorts/logs/launchd_stderr.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+</dict>
+</plist>

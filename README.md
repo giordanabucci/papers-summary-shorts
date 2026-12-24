@@ -80,6 +80,9 @@ python main.py --step video --bgm auto
 | `--arxiv` | `None` | Specific arXiv ID or URL (overrides `--track`) |
 | `--pdf` | `None` | Local PDF file path (overrides `--track`) |
 | `--history` | `false` | Print recorded papers from SQLite history and exit |
+| `--buffer-status` | `false` | Print ready video buffer count, SQLite stats, and next track |
+| `--fill-buffer` | `false` | Refill `output/ready_queue/` up to `buffer_target` with auto-retry |
+| `--dry-run` | `false` | Preview `--fill-buffer` candidate selection without rendering |
 | `--skip-factcheck` | `false` | Skip automatic fact-checking during `--step all` |
 | `--strict-factcheck` | `false` | Abort if unverified numeric claims remain after auto-correction |
 | `--query` | `cat:cs.LG OR cat:cs.AI` | arXiv search query |
@@ -111,6 +114,7 @@ See [CHANGELOG.md](CHANGELOG.md) for a summary, or explore each release's archit
 - [v3.1.0 — Visual Finishing Touches (Count-Up Stats, Section Tags & Outro Card)](docs/v3.1.0.md)
 - [v4.0.0 — Two-Layer Scientific Fact-Checking & Auto-Correction](docs/v4.0.0.md)
 - [v5.0.0 — Multi-Track AI/ML Curation & SQLite Deduplication](docs/v5.0.0.md)
+- [v5.1.0 — Continuous Orchestrator, Video Buffer, Retry & macOS Scheduler](docs/v5.1.0.md)
 
 ---
 
